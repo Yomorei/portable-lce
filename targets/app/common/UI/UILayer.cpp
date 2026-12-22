@@ -223,6 +223,10 @@ void UILayer::DestroyAll() {
     for (auto it = m_sceneStack.begin(); it != m_sceneStack.end(); ++it) {
         (*it)->destroyMovie();
     }
+    for (auto it = m_scenesToDelete.begin(); it != m_scenesToDelete.end(); ++it) {
+        (*it)->destroyMovie();
+    }
+    m_scenesToDestroy.clear();
 }
 
 void UILayer::ReloadAll(bool force) {

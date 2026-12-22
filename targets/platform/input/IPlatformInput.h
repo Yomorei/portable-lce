@@ -1,6 +1,7 @@
 #pragma once
 
 #include <functional>
+#include <string>
 
 #include "platform/PlatformTypes.h"
 
@@ -82,7 +83,9 @@ public:
     virtual EKeyboardResult RequestKeyboard(const char* Title, const char* Text,
                                             int iPad, unsigned int uiMaxChars,
                                             std::function<int(bool)> callback,
-                                            EKeyboardMode eMode) = 0;
+                                            EKeyboardMode eMode,
+                                            std::function<void(const std::string&)> onChange = {}) = 0;
+    virtual void CancelKeyboard() = 0;
     [[nodiscard]] virtual const char* GetText() = 0;
 
     // String verification (TCR 92)

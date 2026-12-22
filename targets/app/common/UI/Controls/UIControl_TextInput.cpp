@@ -8,9 +8,31 @@
 #ifndef _ENABLEIGGY
 #include "app/common/Iggy/iggy_stubs.h"
 #endif
+#include "platform/input/input.h"
 #include "util/StringHelpers.h"
 
 UIControl_TextInput::UIControl_TextInput() { m_bHasFocus = false; }
+
+UIControl_TextInput::~UIControl_TextInput() {
+    if (m_keyboardEditing) PlatformInput.CancelKeyboard();
+}
+
+void UIControl_TextInput::requestKeyboard(
+    const char* title, int pad, unsigned int maxChars,
+    std::function<int(bool)> callback, IPlatformInput::EKeyboardMode mode) {
+    if (m_keyboardEditing) return;
+    const UIString original = m_label;
+    const auto result = PlatformInput.RequestKeyboard(
+        title, m_label.c_str(), pad, maxChars,
+        [this, original, callback](bool accepted) {
+            m_keyboardEditing = false;
+            if (!accepted) setLabel(original);
+            return callback(accepted);
+        }, mode,
+        [this](const std::string& text) { setLabel(text); });
+    m_keyboardEditing = result == EKeyboardResult::Pending;
+    if (!m_keyboardEditing) callback(false);
+}
 
 bool UIControl_TextInput::setupControl(UIScene* scene, IggyValuePath* parent,
                                        const std::string& controlName) {

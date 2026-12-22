@@ -79,12 +79,13 @@ void UIControl_Base::setLabel(UIString label, bool instant, bool force) {
 }
 
 const char* UIControl_Base::getLabel() {
-    IggyDataValue result;
+    IggyDataValue result = {};
     IggyResult out =
         IggyPlayerCallMethodRS(m_parentScene->getMovie(), &result,
                                getIggyValuePath(), m_funcGetLabel, 0, nullptr);
 
-    if (result.type == IGGY_DATATYPE_string_UTF8) {
+    if (out == IGGY_RESULT_SUCCESS && result.type == IGGY_DATATYPE_string_UTF8 &&
+        result.string8.string) {
         m_label = result.string8.string;
     }
 

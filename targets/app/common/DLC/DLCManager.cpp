@@ -9,11 +9,13 @@
 #include <cstdio>
 #include <cstring>
 #include <limits>
+#include <memory>
 #include <sstream>
 #include <unordered_map>
 #include <utility>
 
 #include "DLCFile.h"
+#include "DLCReader.h"
 #include "DLCPack.h"
 #include "app/common/Game.h"
 #include "app/common/GameRules/GameRuleManager.h"
@@ -46,26 +48,7 @@ std::string dlc_read_wstring(const void* data) {
     return result;
 }
 
-#define DLC_WSTRING(ptr) dlc_read_wstring(ptr)
-
-#define DLC_PARAM_ADV(n) \
-    (sizeof(IPlatformStorage::DLC_FILE_PARAM) + (n) * DLC_WCHAR_BIN_SIZE)
-#define DLC_DETAIL_ADV(n) \
-    (sizeof(IPlatformStorage::DLC_FILE_DETAILS) + (n) * DLC_WCHAR_BIN_SIZE)
-
 namespace {
-template <typename T>
-T ReadDlcValue(const std::uint8_t* data, unsigned int offset = 0) {
-    T value;
-    std::memcpy(&value, data + offset, sizeof(value));
-    return value;
-}
-
-template <typename T>
-void ReadDlcStruct(T* out, const std::uint8_t* data, unsigned int offset = 0) {
-    std::memcpy(out, data + offset, sizeof(*out));
-}
-
 std::string getMountedDlcReadPath(const std::string& path) {
     std::string readPath = path;
 
@@ -367,221 +350,104 @@ unsigned int DLCManager::checkForCorruptDLCAndAlert(
 bool DLCManager::readDLCDataFile(unsigned int& dwFilesProcessed,
                                  const std::string& path, DLCPack* pack,
                                  bool fromArchive) {
-    std::string wPath = path;
-    if (fromArchive && app.getArchiveFileSize(wPath) >= 0) {
-        std::vector<uint8_t> bytes = app.getArchiveFile(wPath);
-        return processDLCDataFile(dwFilesProcessed, bytes.data(), bytes.size(),
-                                  pack);
-    } else if (fromArchive)
-        return false;
-
+    std::uint8_t* rawData = nullptr;
     unsigned int bytesRead = 0;
-    std::uint8_t* pbData = nullptr;
-    if (!readOwnedDlcFile(path, &pbData, &bytesRead)) {
+
+    if (fromArchive) {
+        if (app.getArchiveFileSize(path) < 0) return false;
+
+        const auto bytes = app.getArchiveFile(path);
+        if (bytes.empty() || bytes.size() > std::numeric_limits<unsigned int>::max())
+            return false;
+
+        bytesRead = static_cast<unsigned int>(bytes.size());
+        rawData = new std::uint8_t[bytesRead];
+        std::memcpy(rawData, bytes.data(), bytesRead);
+    } else if (!readOwnedDlcFile(path, &rawData, &bytesRead)) {
         app.DebugPrintf("Failed to open DLC data file %s\n", path.c_str());
         pack->SetIsCorrupt(true);
         SetNeedsCorruptCheck(true);
         return false;
     }
-    return processDLCDataFile(dwFilesProcessed, pbData, bytesRead, pack);
+
+    std::unique_ptr<std::uint8_t[]> data(rawData);
+    if (!processDLCDataFile(dwFilesProcessed, data.get(), bytesRead, pack)) {
+        app.DebugPrintf("Invalid DLC data: %s\n", path.c_str());
+        pack->SetIsCorrupt(true);
+        SetNeedsCorruptCheck(true);
+        return false;
+    }
+
+    pack->SetDataPointer(std::move(data));
+    return true;
 }
 
 bool DLCManager::processDLCDataFile(unsigned int& dwFilesProcessed,
                                     std::uint8_t* pbData, unsigned int dwLength,
-                                    DLCPack* pack)
-// a bunch of makros to reduce memcpy and offset boilerplate
-#define DLC_READ_UINT(out, buf, off) \
-    memcpy((out), (buf) + (off), sizeof(unsigned int))
+                                    DLCPack* pack) {
+    std::vector<dlc_reader::Entry> entries;
 
-#define DLC_READ_PARAM(out, buf, off) \
-    memcpy((out), (buf) + (off), sizeof(IPlatformStorage::DLC_FILE_PARAM))
-
-#define DLC_READ_DETAIL(out, buf, off) \
-    memcpy((out), (buf) + (off), sizeof(IPlatformStorage::DLC_FILE_DETAILS))
-
-// for details, read in the function below
-#define DLC_PARAM_WSTR(buf, off) \
-    DLC_WSTRING((buf) + (off) +  \
-                offsetof(IPlatformStorage::DLC_FILE_PARAM, wchData))
-
-#define DLC_DETAIL_WSTR(buf, off) \
-    DLC_WSTRING((buf) + (off) +   \
-                offsetof(IPlatformStorage::DLC_FILE_DETAILS, wchFile))
-{
-    std::unordered_map<int, DLCManager::EDLCParameterType> parameterMapping;
-    unsigned int uiCurrentByte = 0;
-
-    // File format defined in the DLC_Creator
-    // File format: Version 2
-    // unsigned long, version number
-    // unsigned long, t = number of parameter types
-    // t * DLC_FILE_PARAM structs mapping strings to id's
-    // unsigned long, n = number of files
-    // n * DLC_FILE_DETAILS describing each file in the pack
-    // n * files of the form
-    // // unsigned long, p = number of parameters
-    // // p * DLC_FILE_PARAM describing each parameter for this file
-    // // ulFileSize bytes of data blob of the file added
-
-    // 4jcraft, some parts of this code changed, specifically:
-    // instead of casting a goddamn raw byte pointer and dereferencing it
-    // use memcpy, and access WSTRING with propper offset
-    // (scince bufferoffset after advancing by variable string length is not
-    // guaranteed to be properly aligned, so casting to a scalar/struct is UB)
-
-    // those casts coult be dangerous on e.g. ARM, because it doesnt handle
-    // missaligned loads, like x86/x64, so it would crash
-
-    // WHO TF USES HUNGARIAN NOTATION
-
-    unsigned int uiVersion;
-    DLC_READ_UINT(&uiVersion, pbData, uiCurrentByte);
-    uiCurrentByte += sizeof(int);
-
-    if (uiVersion < CURRENT_DLC_VERSION_NUM) {
-        if (pbData != nullptr) delete[] pbData;
-        app.DebugPrintf("DLC version of %d is too old to be read\n", uiVersion);
+    if (!dlc_reader::read(pbData, dwLength, CURRENT_DLC_VERSION_NUM,
+                         e_DLCType_Max, e_DLCType_TexturePack, entries))
         return false;
-    }
-    pack->SetDataPointer(pbData);
-    // safe, offset 4, aligned
-    unsigned int uiParameterCount;
-    DLC_READ_UINT(&uiParameterCount, pbData, uiCurrentByte);
-    uiCurrentByte += sizeof(int);
 
-    IPlatformStorage::DLC_FILE_PARAM parBuf;
-    DLC_READ_PARAM(&parBuf, pbData, uiCurrentByte);
-    // uint32_t dwwchCount=0;
-    for (unsigned int i = 0; i < uiParameterCount; i++) {
-        // Map DLC strings to application strings, then store the DLC index
-        // mapping to application index
-        std::string parameterName = DLC_PARAM_WSTR(pbData, uiCurrentByte);
-        DLCManager::EDLCParameterType type =
-            DLCManager::getParameterType(parameterName);
-        if (type != DLCManager::e_DLCParamType_Invalid) {
-            parameterMapping[parBuf.dwType] = type;
-        }
-        uiCurrentByte += DLC_PARAM_ADV(parBuf.dwWchCount);
-        DLC_READ_PARAM(&parBuf, pbData, uiCurrentByte);
-    }
-    // ulCurrentByte+=ulParameterCount *
-    // sizeof(IPlatformStorage::DLC_FILE_PARAM);
+    const auto populate = [&](auto&& self,
+                              const std::vector<dlc_reader::Entry>& files,
+                              DLCPack* target,
+                              unsigned int& processed) -> void {
+        for (const auto& entry : files) {
+            DLCPack* child = nullptr;
+            DLCFile* file = nullptr;
 
-    unsigned int uiFileCount;
-    DLC_READ_UINT(&uiFileCount, pbData, uiCurrentByte);
-    uiCurrentByte += sizeof(int);
+            if (entry.type == e_DLCType_TexturePack) {
+                child = new DLCPack(target->getName(), target->getLicenseMask());
+            } else if (entry.type != e_DLCType_PackConfig) {
+                file = target->addFile(static_cast<EDLCType>(entry.type),
+                                       entry.path);
+            }
 
-    IPlatformStorage::DLC_FILE_DETAILS fileBuf;
-    DLC_READ_DETAIL(&fileBuf, pbData, uiCurrentByte);
+            for (const auto& [name, value] : entry.params) {
+                const auto type = getParameterType(name);
+                if (type == e_DLCParamType_Invalid) continue;
 
-    unsigned int dwTemp = uiCurrentByte;
-    for (unsigned int i = 0; i < uiFileCount; i++) {
-        dwTemp += DLC_DETAIL_ADV(fileBuf.dwWchCount);
-        DLC_READ_DETAIL(&fileBuf, pbData, dwTemp);
-    }
-    std::uint8_t* pbTemp =
-        &pbData
-            [dwTemp];  //+
-                       // sizeof(IPlatformStorage::DLC_FILE_DETAILS)*ulFileCount;
-    DLC_READ_DETAIL(&fileBuf, pbData, uiCurrentByte);
+                if (entry.type == e_DLCType_PackConfig)
+                    target->addParameter(type, value);
+                else if (file)
+                    file->addParameter(type, value);
+                else if (child)
+                    child->addParameter(type, value);
+            }
 
-    for (unsigned int i = 0; i < uiFileCount; i++) {
-        DLCManager::EDLCType type = (DLCManager::EDLCType)fileBuf.dwType;
+            if (child) {
+                unsigned int childProcessed = 0;
+                self(self, entry.children, child, childProcessed);
 
-        DLCFile* dlcFile = nullptr;
-        DLCPack* dlcTexturePack = nullptr;
-
-        if (type == e_DLCType_TexturePack) {
-            dlcTexturePack =
-                new DLCPack(pack->getName(), pack->getLicenseMask());
-        } else if (type != e_DLCType_PackConfig) {
-            dlcFile =
-                pack->addFile(type, DLC_DETAIL_WSTR(pbData, uiCurrentByte));
-        }
-
-        // Params
-        unsigned int uiParamCount;
-        DLC_READ_UINT(&uiParamCount, pbTemp, 0);
-        pbTemp += sizeof(int);
-
-        DLC_READ_PARAM(&parBuf, pbTemp, 0);
-        for (unsigned int j = 0; j < uiParamCount; j++) {
-            // DLCManager::EDLCParameterType paramType =
-            // DLCManager::e_DLCParamType_Invalid;
-
-            auto it = parameterMapping.find(parBuf.dwType);
-
-            if (it != parameterMapping.end()) {
-                if (type == e_DLCType_PackConfig) {
-                    pack->addParameter(it->second, DLC_PARAM_WSTR(pbTemp, 0));
+                if (childProcessed == 0) {
+                    delete child;
                 } else {
-                    if (dlcFile != nullptr)
-                        dlcFile->addParameter(it->second,
-                                              DLC_PARAM_WSTR(pbTemp, 0));
-                    else if (dlcTexturePack != nullptr)
-                        dlcTexturePack->addParameter(it->second,
-                                                     DLC_PARAM_WSTR(pbTemp, 0));
+                    target->addChildPack(child);
+
+                    if (child->getDLCItemsCount(e_DLCType_Texture) > 0)
+                        Minecraft::GetInstance()->skins->addTexturePackFromDLC(
+                            child, child->GetPackId());
                 }
+                ++processed;
+            } else if (file) {
+                file->addData(entry.data, entry.size);
+
+                if (entry.type == e_DLCType_Skin)
+                    app.vSkinNames.push_back(entry.path);
+
+                ++processed;
             }
-            pbTemp += DLC_PARAM_ADV(parBuf.dwWchCount);
-            DLC_READ_PARAM(&parBuf, pbTemp, 0);
-        }
-        // pbTemp+=ulParameterCount * sizeof(IPlatformStorage::DLC_FILE_PARAM);
-
-        if (dlcTexturePack != nullptr) {
-            unsigned int texturePackFilesProcessed = 0;
-            bool validPack =
-                processDLCDataFile(texturePackFilesProcessed, pbTemp,
-                                   fileBuf.uiFileSize, dlcTexturePack);
-            pack->SetDataPointer(
-                nullptr);  // If it's a child pack, it doesn't own the data
-            if (!validPack || texturePackFilesProcessed == 0) {
-                delete dlcTexturePack;
-                dlcTexturePack = nullptr;
-            } else {
-                pack->addChildPack(dlcTexturePack);
-
-                if (dlcTexturePack->getDLCItemsCount(
-                        DLCManager::e_DLCType_Texture) > 0) {
-                    Minecraft::GetInstance()->skins->addTexturePackFromDLC(
-                        dlcTexturePack, dlcTexturePack->GetPackId());
-                }
-            }
-            ++dwFilesProcessed;
-        } else if (dlcFile != nullptr) {
-            // Data
-            dlcFile->addData(pbTemp, fileBuf.uiFileSize);
-
-            // TODO - 4J Stu Remove the need for this vSkinNames vector, or
-            // manage it differently
-            switch (fileBuf.dwType) {
-                case DLCManager::e_DLCType_Skin:
-                    app.vSkinNames.push_back(
-                        DLC_DETAIL_WSTR(pbData, uiCurrentByte));
-                    break;
-            }
-
-            ++dwFilesProcessed;
         }
 
-        // Move the pointer to the start of the next files data;
-        pbTemp += fileBuf.uiFileSize;
-        uiCurrentByte += DLC_DETAIL_ADV(fileBuf.dwWchCount);
+        if (target->getDLCItemsCount(e_DLCType_GameRules) > 0 ||
+            target->getDLCItemsCount(e_DLCType_GameRulesHeader) > 0)
+            app.m_gameRules.loadGameRules(target);
+    };
 
-        DLC_READ_DETAIL(&fileBuf, pbData, uiCurrentByte);
-    }
-
-    if (pack->getDLCItemsCount(DLCManager::e_DLCType_GameRules) > 0 ||
-        pack->getDLCItemsCount(DLCManager::e_DLCType_GameRulesHeader) > 0) {
-        app.m_gameRules.loadGameRules(pack);
-    }
-
-    if (pack->getDLCItemsCount(DLCManager::e_DLCType_Audio) > 0) {
-        // app.m_Audio.loadAudioDetails(pack);
-    }
-    // TODO Should be able to delete this data, but we can't yet due to how it
-    // is added to the Memory textures (MEM_file)
-
+    populate(populate, entries, pack, dwFilesProcessed);
     return true;
 }
 
@@ -601,99 +467,24 @@ std::uint32_t DLCManager::retrievePackIDFromDLCDataFile(const std::string& path,
 }
 
 std::uint32_t DLCManager::retrievePackID(std::uint8_t* pbData,
-                                         unsigned int dwLength, DLCPack* pack) {
-    std::uint32_t packId = 0;
-    bool bPackIDSet = false;
-    std::unordered_map<int, DLCManager::EDLCParameterType> parameterMapping;
-    unsigned int uiCurrentByte = 0;
+                                         unsigned int dwLength, DLCPack*) {
+    std::vector<dlc_reader::Entry> entries;
 
-    // File format defined in the DLC_Creator
-    // File format: Version 2
-    // unsigned long, version number
-    // unsigned long, t = number of parameter types
-    // t * DLC_FILE_PARAM structs mapping strings to id's
-    // unsigned long, n = number of files
-    // n * DLC_FILE_DETAILS describing each file in the pack
-    // n * files of the form
-    // // unsigned long, p = number of parameters
-    // // p * DLC_FILE_PARAM describing each parameter for this file
-    // // ulFileSize bytes of data blob of the file added
-    unsigned int uiVersion = ReadDlcValue<unsigned int>(pbData, uiCurrentByte);
-    uiCurrentByte += sizeof(int);
-
-    if (uiVersion < CURRENT_DLC_VERSION_NUM) {
-        app.DebugPrintf("DLC version of %d is too old to be read\n", uiVersion);
+    if (!dlc_reader::read(pbData, dwLength, CURRENT_DLC_VERSION_NUM,
+                         e_DLCType_Max, e_DLCType_TexturePack, entries))
         return 0;
-    }
-    pack->SetDataPointer(pbData);
-    unsigned int uiParameterCount =
-        ReadDlcValue<unsigned int>(pbData, uiCurrentByte);
-    uiCurrentByte += sizeof(int);
-    IPlatformStorage::DLC_FILE_PARAM paramBuf;
-    ReadDlcStruct(&paramBuf, pbData, uiCurrentByte);
-    for (unsigned int i = 0; i < uiParameterCount; i++) {
-        // Map DLC strings to application strings, then store the DLC index
-        // mapping to application index
-        std::string parameterName = DLC_PARAM_WSTR(pbData, uiCurrentByte);
-        DLCManager::EDLCParameterType type =
-            DLCManager::getParameterType(parameterName);
-        if (type != DLCManager::e_DLCParamType_Invalid) {
-            parameterMapping[paramBuf.dwType] = type;
+
+    for (const auto& entry : entries) {
+        if (entry.type != e_DLCType_PackConfig) continue;
+
+        for (const auto& [name, value] : entry.params) {
+            if (getParameterType(name) != e_DLCParamType_PackId) continue;
+
+            std::uint32_t id = 0;
+            std::istringstream stream(value);
+            stream >> id;
+            return id;
         }
-        uiCurrentByte += DLC_PARAM_ADV(paramBuf.dwWchCount);
-        ReadDlcStruct(&paramBuf, pbData, uiCurrentByte);
     }
-
-    unsigned int uiFileCount =
-        ReadDlcValue<unsigned int>(pbData, uiCurrentByte);
-    uiCurrentByte += sizeof(int);
-    IPlatformStorage::DLC_FILE_DETAILS fileBuf;
-    ReadDlcStruct(&fileBuf, pbData, uiCurrentByte);
-
-    unsigned int dwTemp = uiCurrentByte;
-    for (unsigned int i = 0; i < uiFileCount; i++) {
-        dwTemp += DLC_DETAIL_ADV(fileBuf.dwWchCount);
-        ReadDlcStruct(&fileBuf, pbData, dwTemp);
-    }
-    std::uint8_t* pbTemp = &pbData[dwTemp];
-    ReadDlcStruct(&fileBuf, pbData, uiCurrentByte);
-
-    for (unsigned int i = 0; i < uiFileCount; i++) {
-        DLCManager::EDLCType type = (DLCManager::EDLCType)fileBuf.dwType;
-
-        // Params
-        uiParameterCount = ReadDlcValue<unsigned int>(pbTemp);
-        pbTemp += sizeof(int);
-        ReadDlcStruct(&paramBuf, pbTemp);
-        for (unsigned int j = 0; j < uiParameterCount; j++) {
-            auto it = parameterMapping.find(paramBuf.dwType);
-
-            if (it != parameterMapping.end()) {
-                if (type == e_DLCType_PackConfig) {
-                    if (it->second == e_DLCParamType_PackId) {
-                        std::string wsTemp = DLC_PARAM_WSTR(pbTemp, 0);
-                        std::stringstream ss;
-                        // 4J Stu - numbered using decimal to make it easier for
-                        // artists/people to number manually
-                        ss << std::dec << wsTemp.c_str();
-                        ss >> packId;
-                        bPackIDSet = true;
-                        break;
-                    }
-                }
-            }
-            pbTemp += DLC_PARAM_ADV(paramBuf.dwWchCount);
-            ReadDlcStruct(&paramBuf, pbTemp);
-        }
-
-        if (bPackIDSet) break;
-        // Move the pointer to the start of the next files data;
-        pbTemp += fileBuf.uiFileSize;
-        uiCurrentByte += DLC_DETAIL_ADV(fileBuf.dwWchCount);
-
-        ReadDlcStruct(&fileBuf, pbData, uiCurrentByte);
-    }
-
-    parameterMapping.clear();
-    return packId;
+    return 0;
 }

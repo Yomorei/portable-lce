@@ -576,40 +576,51 @@ std::string Game::getFilePath(std::uint32_t packId, std::string filename,
     if (f.exists()) {
         return path;
     }
-    return getRootPath(packId, false, true, mountPoint) + filename;
+    return getRootPath(packId, false, bAddDataFolder, mountPoint) + filename;
 }
 
 enum ETitleUpdateTexturePacks {
-    // eTUTP_MassEffect = 0x400,
-    // eTUTP_Skyrim = 0x401,
-    // eTUTP_Halo = 0x402,
-    // eTUTP_Festive = 0x405,
+    eTUTP_MassEffect = 0x400,
+    eTUTP_Skyrim = 0x401,
+    eTUTP_Halo = 0x402,
+    eTUTP_Festive = 0x405,
 
-    // eTUTP_Plastic = 0x801,
-    // eTUTP_Candy = 0x802,
-    // eTUTP_Fantasy = 0x803,
+    eTUTP_Plastic = 0x801,
+    eTUTP_Candy = 0x802,
+    eTUTP_Fantasy = 0x803,
     eTUTP_Halloween = 0x804,
-    // eTUTP_Natural = 0x805,
-    // eTUTP_City = 0x01000806, // 4J Stu - The released City pack had a
-    // sub-pack ID eTUTP_Cartoon = 0x807, eTUTP_Steampunk = 0x01000808, // 4J
-    // Stu - The released Steampunk pack had a sub-pack ID
+    eTUTP_Natural = 0x805,
+    eTUTP_City = 0x806,
+    eTUTP_Cartoon = 0x807,
+    eTUTP_Steampunk = 0x808,
 };
 
-#if 1
-std::string titleUpdateTexturePackRoot = "Windows64/DLC/";
-#else
-std::string titleUpdateTexturePackRoot = "CU/DLC/";
-#endif
+static const std::string titleUpdateTexturePackRoot =
+    "Common/res/TitleUpdate/DLC/";
 
 std::string Game::getRootPath(std::uint32_t packId, bool allowOverride,
                               bool bAddDataFolder, std::string mountPoint) {
     std::string path = mountPoint;
     if (allowOverride) {
-        switch (packId) {
-            case eTUTP_Halloween:
-                path = titleUpdateTexturePackRoot + "Halloween Texture Pack";
-                break;
-        };
+        const char* folderName = nullptr;
+        switch (packId & 0xFFFFFFu) {
+            case eTUTP_MassEffect: folderName = "MassEffect"; break;
+            case eTUTP_Skyrim: folderName = "Skyrim"; break;
+            case eTUTP_Halo: folderName = "Halo"; break;
+            case eTUTP_Festive: folderName = "Festive"; break;
+            case eTUTP_Plastic: folderName = "Plastic"; break;
+            case eTUTP_Candy: folderName = "Candy"; break;
+            case eTUTP_Fantasy: folderName = "Fantasy"; break;
+            case eTUTP_Halloween: folderName = "Halloween"; break;
+            case eTUTP_Natural: folderName = "Natural"; break;
+            case eTUTP_City: folderName = "City"; break;
+            case eTUTP_Cartoon: folderName = "Cartoon"; break;
+            case eTUTP_Steampunk: folderName = "Steampunk"; break;
+        }
+
+        if (folderName != nullptr) {
+            path = titleUpdateTexturePackRoot + folderName;
+        }
         File folder(path);
         if (!folder.exists()) {
             path = mountPoint;

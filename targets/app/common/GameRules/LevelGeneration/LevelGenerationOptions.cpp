@@ -680,9 +680,9 @@ std::uint32_t LevelGenerationOptions::getRequiredTexturePackId() {
 std::string LevelGenerationOptions::getDefaultSaveName() {
     switch (getSrc()) {
         case eSrc_fromSave:
-            return getString(info()->getDefaultSaveName());
+            return info()->getDefaultSaveName();
         case eSrc_fromDLC:
-            return getString(info()->getDefaultSaveName());
+            return info()->getDefaultSaveName();
         case eSrc_tutorial:
             return app.GetString(IDS_TUTORIALSAVENAME);
         default:
@@ -693,9 +693,9 @@ std::string LevelGenerationOptions::getDefaultSaveName() {
 const char* LevelGenerationOptions::getWorldName() {
     switch (getSrc()) {
         case eSrc_fromSave:
-            return getString(info()->getWorldName());
+            return info()->getWorldName();
         case eSrc_fromDLC:
-            return getString(info()->getWorldName());
+            return info()->getWorldName();
         case eSrc_tutorial:
             return app.GetString(IDS_PLAY_TUTORIAL);
         default:
@@ -706,9 +706,9 @@ const char* LevelGenerationOptions::getWorldName() {
 const char* LevelGenerationOptions::getDisplayName() {
     switch (getSrc()) {
         case eSrc_fromSave:
-            return getString(info()->getDisplayName());
+            return info()->getDisplayName();
         case eSrc_fromDLC:
-            return getString(info()->getDisplayName());
+            return info()->getDisplayName();
         case eSrc_tutorial:
             return "";
         default:

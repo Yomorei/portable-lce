@@ -317,9 +317,8 @@ UIControl* UIScene_AnvilMenu::getSection(ESceneSection eSection) {
 
 void UIScene_AnvilMenu::handleEditNamePressed() {
     setIgnoreInput(true);
-    PlatformInput.RequestKeyboard(
-        app.GetString(IDS_TITLE_RENAME), m_textInputAnvil.getLabel(), m_iPad,
-        30,
+    m_textInputAnvil.requestKeyboard(
+        app.GetString(IDS_TITLE_RENAME), m_iPad, 30,
         [this](bool bRes) -> int {
             // 4J HEG - No reason to set value if keyboard was cancelled
             setIgnoreInput(false);

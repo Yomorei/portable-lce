@@ -93,10 +93,8 @@ std::vector<Texture*>* TextureManager::createTextures(
     if (texturePack->hasFile("res/" + filename, false)) {
         drive = texturePack->getPath(true);
     } else {
-        {
-            drive =
-                Minecraft::GetInstance()->skins->getDefault()->getPath(true);
-        }
+        texturePack = Minecraft::GetInstance()->skins->getDefault();
+        drive = texturePack->getPath(true);
     }
 
     // BufferedImage *image = new BufferedImage(texturePack->getResource("/" +
@@ -107,6 +105,11 @@ std::vector<Texture*>* TextureManager::createTextures(
         texturePack->getImageResource(filename, false, true, drive);
     int height = image->getHeight();
     int width = image->getWidth();
+
+    if (width <= 0 || height <= 0 || image->getData(0) == nullptr) {
+        delete image;
+        return result;
+    }
 
     std::string texName = getTextureNameFromPath(filename);
 
@@ -168,11 +171,13 @@ std::string TextureManager::getTextureNameFromPath(
 
 bool TextureManager::isAnimation(const std::string& filename,
                                  TexturePack* texturePack) {
-    std::string dataFileName =
-        "/" + filename.substr(0, filename.find_last_of('.')) + ".txt";
-    bool hasOriginalImage = texturePack->hasFile("/" + filename, false);
-    return Minecraft::GetInstance()->skins->getSelected()->hasFile(
-        dataFileName, !hasOriginalImage);
+    const auto separator = filename.find_last_of('/');
+    const std::string path = separator == std::string::npos
+                                 ? ""
+                                 : filename.substr(0, separator + 1);
+    return !texturePack->getAnimationString(
+                           getTextureNameFromPath(filename), path, false)
+                .empty();
 }
 
 Texture* TextureManager::createTexture(const std::string& name, int mode,

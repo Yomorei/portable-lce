@@ -1,8 +1,10 @@
 #pragma once
 // using namespace std;
 #include <cstdint>
+#include <memory>
 #include <string>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 #include "DLCManager.h"
@@ -30,16 +32,16 @@ private:
     std::uint32_t m_packId;
     std::uint32_t m_packVersion;
 
-    std::uint8_t*
-        m_data;  // This pointer is for all the data used for this pack, so
-                 // deleting it invalidates ALL of it's children.
+    std::vector<std::unique_ptr<std::uint8_t[]>> m_data;
 public:
     DLCPack(const std::string& name, std::uint32_t dwLicenseMask);
     ~DLCPack();
 
     std::string getFullDataPath() { return m_dataPath; }
 
-    void SetDataPointer(std::uint8_t* pbData) { m_data = pbData; }
+    void SetDataPointer(std::unique_ptr<std::uint8_t[]> data) {
+        m_data.push_back(std::move(data));
+    }
 
     bool IsCorrupt() { return m_isCorrupt; }
     void SetIsCorrupt(bool val) { m_isCorrupt = val; }
@@ -51,7 +53,9 @@ public:
     std::uint32_t GetPackVersion() { return m_packVersion; }
 
     DLCPack* GetParentPack() { return m_parentPack; }
-    std::uint32_t GetParentPackId() { return m_parentPack->m_packId; }
+    std::uint32_t GetParentPackId() {
+        return m_parentPack ? m_parentPack->m_packId : m_packId;
+    }
 
     void SetDLCMountIndex(int id) { m_dlcMountIndex = id; }
     int GetDLCMountIndex();

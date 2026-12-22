@@ -25,7 +25,7 @@ public:
     void mountNextDLC(int iPad);
     int dlcMountedCallback(int iPad, std::uint32_t dwErr,
                            std::uint32_t dwLicenceMask);
-    void handleDLC(DLCPack* pack);
+    bool handleDLC(DLCPack* pack);
 
     bool dlcInstallPending() { return m_bDLCInstallPending; }
     bool dlcInstallProcessCompleted() { return m_bDLCInstallProcessCompleted; }

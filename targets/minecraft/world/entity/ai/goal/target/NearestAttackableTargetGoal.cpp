@@ -14,12 +14,10 @@
 #include "minecraft/world/phys/AABB.h"
 
 SubselectEntitySelector::SubselectEntitySelector(
-    NearestAttackableTargetGoal* parent, EntitySelector* subselector) {
+    NearestAttackableTargetGoal* parent, const EntitySelector* subselector) {
     m_parent = parent;
     m_subselector = subselector;
 }
-
-SubselectEntitySelector::~SubselectEntitySelector() { delete m_subselector; }
 
 bool SubselectEntitySelector::matches(std::shared_ptr<Entity> entity) const {
     if (!entity->instanceof(eTYPE_LIVINGENTITY)) return false;
@@ -46,7 +44,7 @@ bool NearestAttackableTargetGoal::DistComp::operator()(
 NearestAttackableTargetGoal::NearestAttackableTargetGoal(
     PathfinderMob* mob, const std::type_info& targetType, int randomInterval,
     bool mustSee, bool mustReach /*= false*/,
-    EntitySelector* entitySelector /* =nullptr */)
+    const EntitySelector* entitySelector /* =nullptr */)
     : TargetGoal(mob, mustSee, mustReach), targetType(targetType) {
     this->randomInterval = randomInterval;
     this->distComp = new DistComp(mob);

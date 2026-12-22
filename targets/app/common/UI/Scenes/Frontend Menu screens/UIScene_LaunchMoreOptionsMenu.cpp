@@ -547,9 +547,8 @@ void UIScene_LaunchMoreOptionsMenu::handlePress(F64 controlId, F64 childId) {
     switch ((int)controlId) {
         case eControl_EditSeed: {
             m_bIgnoreInput = true;
-            PlatformInput.RequestKeyboard(
-                app.GetString(IDS_CREATE_NEW_WORLD_SEED), m_editSeed.getLabel(),
-                0, 60,
+            m_editSeed.requestKeyboard(
+                app.GetString(IDS_CREATE_NEW_WORLD_SEED), 0, 60,
                 [this](bool bRes) -> int {
                     // 4J HEG - No reason to set value if keyboard was cancelled
                     if (bRes) {

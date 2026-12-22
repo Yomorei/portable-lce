@@ -158,9 +158,8 @@ void UIScene_SignEntryMenu::handlePress(F64 controlId, F64 childId) {
         case eControl_Line4: {
             m_iEditingLine = (int)controlId;
             m_bIgnoreInput = true;
-            PlatformInput.RequestKeyboard(
-                app.GetString(IDS_SIGN_TITLE),
-                m_textInputLines[m_iEditingLine].getLabel(), m_iPad, 15,
+            m_textInputLines[m_iEditingLine].requestKeyboard(
+                app.GetString(IDS_SIGN_TITLE), m_iPad, 15,
                 [this](bool bRes) -> int {
                     // 4J HEG - No reason to set value if keyboard was cancelled
                     m_bIgnoreInput = false;

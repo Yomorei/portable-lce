@@ -1264,6 +1264,7 @@ void ConsoleSaveFileSplit::Flush(bool autosave, bool updateThumbnail) {
         if (updateThumbnail) {
             std::uint8_t* pbThumbnailData = nullptr;
             unsigned int dwThumbnailDataSize = 0;
+            gameServices().getSaveThumbnail(&pbThumbnailData, &dwThumbnailDataSize);
 
             std::uint8_t* pbDataSaveImage = nullptr;
             unsigned int dwDataSizeSaveImage = 0;
@@ -1316,7 +1317,7 @@ int ConsoleSaveFileSplit::SaveSaveDataCallback(void* lpParam, bool bRes) {
     ConsoleSaveFileSplit* pClass = (ConsoleSaveFileSplit*)lpParam;
 
     // Don't save sub files on autosave (their always being saved anyway)
-    if (!pClass->m_autosave) {
+    if (bRes && !pClass->m_autosave) {
         // This is called from the PlatformStorage.Tick() which should always be
         // on the main thread
         PlatformStorage.SaveSubfiles([pClass](bool bRes) {

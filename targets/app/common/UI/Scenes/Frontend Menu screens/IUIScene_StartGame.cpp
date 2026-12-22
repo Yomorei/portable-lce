@@ -47,7 +47,10 @@ void IUIScene_StartGame::HandleDLCMountingComplete() {
         if (imageBytes > 0 && imageData) {
             char imageName[64];
             snprintf(imageName, 64, "tpack%08x", tp->getId());
-            registerSubstitutionTexture(imageName, imageData, imageBytes);
+            const S32 iconSize =
+                getSceneResolution() == eSceneResolution_1080 ? 96 : 64;
+            registerSubstitutionTexture(imageName, imageData, imageBytes,
+                                        false, iconSize);
             m_texturePackList.addPack(i, imageName);
         }
     }

@@ -1,12 +1,16 @@
 #include "StdStorage.h"
 
+#include <algorithm>
 #include <cassert>
+#include <zlib.h>
 #include <chrono>
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "platform/fs/fs.h"
@@ -39,6 +43,7 @@ void StdStorage::ResetSaveData() {
     free(m_pSaveData);
     m_pSaveData = nullptr;
     m_uiSaveSize = 0;
+    m_thumbnailData.clear();
 }
 
 void StdStorage::SetSaveTitle(const char* pwchDefaultSaveName) {
@@ -49,7 +54,8 @@ void StdStorage::SetSaveTitle(const char* pwchDefaultSaveName) {
             sizeof(m_szSaveUniqueName) - 1);
     m_szSaveUniqueName[sizeof(m_szSaveUniqueName) - 1] = '\0';
 
-    sprintf(m_szSaveTitle, "%s", pwchDefaultSaveName);
+    snprintf(m_szSaveTitle, sizeof(m_szSaveTitle), "%s",
+             pwchDefaultSaveName);
 }
 
 bool StdStorage::GetSaveUniqueNumber(int* piVal) {
@@ -80,7 +86,8 @@ bool StdStorage::GetSaveUniqueFilename(char* pszName) {
 }
 
 void StdStorage::SetSaveUniqueFilename(char* szFilename) {
-    strcpy(m_szSaveUniqueName, szFilename);
+    snprintf(m_szSaveUniqueName, sizeof(m_szSaveUniqueName), "%s",
+             szFilename);
 }
 
 bool StdStorage::GetSaveDisabled(void) { return m_bIsSafeDisabled; }
@@ -91,7 +98,7 @@ void StdStorage::SetSaveDisabled(bool bDisable) {
 unsigned int StdStorage::GetSaveSize() { return m_uiSaveSize; }
 
 void StdStorage::GetSaveData(void* pvData, unsigned int* puiBytes) {
-    if (pvData) {
+    if (pvData && m_pSaveData && m_uiSaveSize) {
         memmove(pvData, m_pSaveData, m_uiSaveSize);
         *puiBytes = m_uiSaveSize;
     } else {
@@ -103,9 +110,7 @@ void* StdStorage::AllocateSaveData(unsigned int uiBytes) {
     free(m_pSaveData);
 
     m_pSaveData = malloc(uiBytes);
-    if (m_pSaveData) {
-        m_uiSaveSize = uiBytes;
-    }
+    m_uiSaveSize = m_pSaveData ? uiBytes : 0;
 
     return m_pSaveData;
 }
@@ -115,92 +120,130 @@ void StdStorage::SetSaveImages(std::uint8_t* pbThumbnail,
                                std::uint8_t* pbImage, unsigned int imageBytes,
                                std::uint8_t* pbTextData,
                                unsigned int textDataBytes) {
-// PLCE: TODO, bring this over from patoke's implementation once we have
-// thumbnails
-#if 0
-    if (this->m_pbThumbnailData) free(this->m_pbThumbnailData);
+    m_thumbnailData.clear();
+    if (!pbThumbnail || thumbnailBytes < 20) return;
 
-    this->m_pbImageData = pbImage;
-    this->m_uiImageSize = imageBytes;
+    auto* iend = pbThumbnail + thumbnailBytes - 12;
+    if (memcmp(iend, "\0\0\0\0IEND", 8) != 0) return;
 
-    unsigned int dwNewThumbnailBytes = thumbnailBytes;
-    if (textDataBytes > 0) {
-        // 4 (size) + 4 (type) + 4 (CRC) for tEXt chunk
-        dwNewThumbnailBytes += textDataBytes + 12;
+    m_thumbnailData.assign(pbThumbnail, iend);
+
+    auto appendU32 = [this](std::uint32_t value) {
+        for (int shift = 24; shift >= 0; shift -= 8)
+            m_thumbnailData.push_back(static_cast<std::uint8_t>(value >> shift));
+    };
+
+    if (pbTextData && textDataBytes) {
+        const auto* end = pbTextData + textDataBytes;
+        const std::uint8_t* key = pbTextData;
+
+        while (key < end) {
+            const auto* sep = std::find(key, end, std::uint8_t{0});
+            if (sep == end || sep == key || sep - key > 79) break;
+
+            const auto* valueEnd = std::find(sep + 1, end, std::uint8_t{0});
+            const auto length = static_cast<std::uint32_t>(valueEnd - key);
+
+            appendU32(length);
+            const size_t offset = m_thumbnailData.size();
+
+            m_thumbnailData.insert(m_thumbnailData.end(), {'t', 'E', 'X', 't'});
+            m_thumbnailData.insert(m_thumbnailData.end(), key, valueEnd);
+
+            appendU32(static_cast<std::uint32_t>(
+                crc32(0, m_thumbnailData.data() + offset, length + 4)));
+
+            key = valueEnd == end ? end : valueEnd + 1;
+        }
     }
 
-    this->m_pbThumbnailData = static_cast<uint8_t*>(malloc(dwNewThumbnailBytes));
-    this->m_uiThumbnailSize = dwNewThumbnailBytes;
-    memset(this->m_pbThumbnailData, 0, dwNewThumbnailBytes);
-    memcpy(this->m_pbThumbnailData, pbThumbnail, thumbnailBytes);
+    m_thumbnailData.insert(m_thumbnailData.end(), iend, pbThumbnail + thumbnailBytes);
+}
 
-    if (textDataBytes > 0)
-        this->AddTextFieldToPNG(this->m_pbThumbnailData, thumbnailBytes,
-                                pbTextData, textDataBytes, dwNewThumbnailBytes);
-#endif
+static bool writeSaveFile(const std::filesystem::path& path,
+                          const std::filesystem::path& temporary,
+                          const void* data, std::size_t size) {
+    if (!data || !size) return false;
+
+    std::error_code error;
+    std::filesystem::create_directories(path.parent_path(), error);
+    if (error) return false;
+
+    std::ofstream file(temporary, std::ios::binary | std::ios::trunc);
+    file.write(static_cast<const char*>(data), size);
+    file.close();
+
+    if (file) {
+        std::filesystem::rename(temporary, path, error);
+        if (!error) return true;
+    }
+
+    std::filesystem::remove(temporary, error);
+    return false;
 }
 
 StdStorage::ESaveGameState StdStorage::SaveSaveData(
     std::function<int(const bool)> callback) {
     std::filesystem::path saveDir = this->gameHDDDir / m_szSaveUniqueName;
-    std::filesystem::create_directories(saveDir);
 
     // save file
     std::filesystem::path saveFile =
         saveDir / (std::string(this->m_szSaveTitle) + ".ms");
-    std::ofstream file(saveFile, std::ios::binary | std::ios::trunc);
-    file.write(static_cast<const char*>(m_pSaveData), m_uiSaveSize);
-    assert(file && "StdStorage: failed to write save file");
-
-    // thumbnail
-    if (this->m_pbThumbnailData != nullptr && this->m_uiThumbnailSize > 0) {
-        std::filesystem::path thumbDir = saveDir / "thumbnails";
-        std::filesystem::create_directories(thumbDir);
-
-        std::filesystem::path thumbFile = thumbDir / "thumbData.png";
-        std::ofstream thumb(thumbFile, std::ios::binary | std::ios::trunc);
-        thumb.write(reinterpret_cast<const char*>(this->m_pbThumbnailData),
-                    this->m_uiThumbnailSize);
-        assert(thumb && "StdStorage: failed to write thumbnail file");
+    const auto temporary = gameHDDDir / (saveDir.filename().string() + ".tmp");
+    if (!writeSaveFile(saveFile, temporary, m_pSaveData, m_uiSaveSize)) {
+        fprintf(stderr, "StdStorage: failed to write save file\n");
+        if (callback) callback(false);
+        return StdStorage::ESaveGame_Idle;
     }
 
-    callback(true);
+    // thumbnail
+    if (!m_thumbnailData.empty()) {
+        std::filesystem::path thumbDir = saveDir / "thumbnails";
+        std::filesystem::path thumbFile = thumbDir / "thumbData.png";
+        if (!writeSaveFile(thumbFile, thumbDir / "thumbData.png.tmp",
+                           m_thumbnailData.data(), m_thumbnailData.size())) {
+            fprintf(stderr, "StdStorage: failed to write thumbnail file\n");
+        }
+        m_thumbnailData.clear();
+    }
+
+    if (callback) callback(true);
     return StdStorage::ESaveGame_Idle;
 }
 
 StdStorage::ESaveGameState StdStorage::LoadSaveData(
     PSAVE_INFO pSaveInfo, std::function<int(const bool, const bool)> callback) {
     SetSaveUniqueFilename(pSaveInfo->UTF8SaveFilename);
-    memcpy(this->m_szSaveTitle, pSaveInfo->UTF8SaveTitle,
-           sizeof(this->m_szSaveTitle));
+    snprintf(m_szSaveTitle, sizeof(m_szSaveTitle), "%.*s",
+             static_cast<int>(sizeof(pSaveInfo->UTF8SaveTitle)),
+             pSaveInfo->UTF8SaveTitle);
 
-    if (m_pSaveData) free(m_pSaveData);
-
-    m_pSaveData = malloc(pSaveInfo->metaData.dataSize);
-    m_uiSaveSize = pSaveInfo->metaData.dataSize;
+    AllocateSaveData(pSaveInfo->metaData.dataSize);
 
     std::filesystem::path saveDir = this->gameHDDDir / m_szSaveUniqueName;
-    std::filesystem::create_directories(saveDir);
+    std::error_code error;
 
     // find first regular file in the save directory and assume that's the save
     // file.
     std::filesystem::path saveFile;
-    for (const auto& entry : std::filesystem::directory_iterator(saveDir)) {
-        if (entry.is_regular_file()) {
-            saveFile = entry.path();
+    for (std::filesystem::directory_iterator it(saveDir, error), end;
+         !error && it != end; it.increment(error)) {
+        if (it->is_regular_file(error)) {
+            saveFile = it->path();
             break;  // @Patoke todo: add fail case?
         }
     }
 
     bool success = false;
-    if (!saveFile.empty()) {
+    if (m_pSaveData && m_uiSaveSize && !error && !saveFile.empty()) {
         std::ifstream file(saveFile, std::ios::binary);
-        if (file.is_open()) {
-            file.read(static_cast<char*>(m_pSaveData), m_uiSaveSize);
-            assert(file &&
-                   static_cast<unsigned int>(file.gcount()) == m_uiSaveSize);
-            success = true;
-        }
+        success = static_cast<bool>(
+            file.read(static_cast<char*>(m_pSaveData), m_uiSaveSize));
+    }
+
+    if (!success) {
+        ResetSaveData();
+        fprintf(stderr, "StdStorage: failed to read save file\n");
     }
 
     if (callback) callback(false, success);
@@ -212,14 +255,8 @@ StdStorage::ESaveGameState StdStorage::GetSavesInfo(
     int iPad,
     std::function<int(SAVE_DETAILS* pSaveDetails, const bool)> callback,
     char* pszSavePackName) {
-    if (!m_pSaveDetails) {
-        m_pSaveDetails = new SAVE_DETAILS();
-        memset(m_pSaveDetails, 0, sizeof(SAVE_DETAILS));
-    }
-
-    delete[] m_pSaveDetails->SaveInfoA;
-    m_pSaveDetails->SaveInfoA = nullptr;
-    m_pSaveDetails->iSaveC = 0;
+    ClearSavesInfo();
+    m_pSaveDetails = new SAVE_DETAILS{};
 
     if (!std::filesystem::exists(this->gameHDDDir)) {
         printf("StdStorage: saves directory does not exist\n");
@@ -262,12 +299,12 @@ StdStorage::ESaveGameState StdStorage::GetSavesInfo(
 
                     // strip extension
                     std::string stem = saveFilePath.stem().string();
-                    strncpy(this->m_szSaveTitle, stem.c_str(),
-                            sizeof(this->m_szSaveTitle) - 1);
                     strncpy(szTitleName, stem.c_str(), sizeof(szTitleName) - 1);
                     break;
                 }
             }
+
+            if (saveFilePath.empty()) continue;
 
             // display title from the save name
             // TODO(PLCE): this doesn't seem to match MinecraftConsoles, is
@@ -288,10 +325,6 @@ StdStorage::ESaveGameState StdStorage::GetSavesInfo(
             std::filesystem::path thumbPath =
                 saveDir.path() / "thumbnails" / "thumbData.png";
             if (!std::filesystem::exists(thumbPath)) {
-                if (m_pSaveDetails->SaveInfoA[i].thumbnailData) {
-                    free(m_pSaveDetails->SaveInfoA[i].thumbnailData);
-                    m_pSaveDetails->SaveInfoA[i].thumbnailData = nullptr;
-                }
                 m_pSaveDetails->SaveInfoA[i].metaData.thumbnailSize = 0;
             } else {
                 m_pSaveDetails->SaveInfoA[i].metaData.thumbnailSize =
@@ -321,6 +354,9 @@ void StdStorage::ClearSavesInfo() {
     m_bHasSaveDetails = false;
     if (m_pSaveDetails) {
         if (m_pSaveDetails->SaveInfoA) {
+            for (unsigned int i = 0; i < m_pSaveDetails->iSaveC; ++i) {
+                delete[] m_pSaveDetails->SaveInfoA[i].thumbnailData;
+            }
             delete[] m_pSaveDetails->SaveInfoA;
             m_pSaveDetails->SaveInfoA = nullptr;
             m_pSaveDetails->iSaveC = 0;
@@ -354,7 +390,10 @@ StdStorage::ESaveGameState StdStorage::LoadSaveDataThumbnail(
         }
     }
 
-    callback(pSaveInfo->thumbnailData, pSaveInfo->metaData.thumbnailSize);
+    if (callback) {
+        callback(pSaveInfo->thumbnailData,
+                 pSaveInfo->thumbnailData ? pSaveInfo->metaData.thumbnailSize : 0);
+    }
     return StdStorage::ESaveGame_GetSaveThumbnail;
 }
 
@@ -383,6 +422,7 @@ StdStorage::ESaveGameState StdStorage::DeleteSaveData(
         (m_pDeleteInfo < &m_pSaveDetails->SaveInfoA[m_pSaveDetails->iSaveC]));
 
     uint64_t index = pSaveInfo - this->m_pSaveDetails->SaveInfoA;
+    delete[] pSaveInfo->thumbnailData;
 
     for (int j = index; j < this->m_pSaveDetails->iSaveC - 1; ++j) {
         this->m_pSaveDetails->SaveInfoA[j] =
@@ -448,11 +488,14 @@ unsigned int StdStorage::GetAvailableDLCCount(int iPad) { return 0; }
 void StdStorage::Tick(void) {
     if (m_iHasNewInstalledDLCs) {
         m_iHasNewInstalledDLCs = false;
-        m_pInstalledDLCFunc(static_cast<int>(m_vInstalledDLCs.size()), 0);
+        auto callback = std::move(m_pInstalledDLCFunc);
+        if (callback)
+            callback(static_cast<int>(m_vInstalledDLCs.size()), m_iInstalledDLCPad);
     }
     if (m_iHasNewMountedDLCs) {
         m_iHasNewMountedDLCs = false;
-        m_pMountedDLCFunc(0, 0, m_dwLicenseMask);
+        auto callback = std::move(m_pMountedDLCFunc);
+        if (callback) callback(m_iMountedDLCPad, 0, m_dwLicenseMask);
     }
 }
 
@@ -461,12 +504,11 @@ void StdStorage::SetDLCPackageRoot(char* pszDLCRoot) {
 }
 StdStorage::EDLCStatus StdStorage::GetInstalledDLC(
     int iPad, std::function<int(int, int)> callback) {
-    if (callback) {
-        callback(0, iPad);
-    }
     if (m_iHasNewInstalledDLCs) return StdStorage::EDLC_Pending;
 
-    m_pInstalledDLCFunc = callback;
+    m_vInstalledDLCs.clear();
+    m_pInstalledDLCFunc = std::move(callback);
+    m_iInstalledDLCPad = iPad;
     m_iHasNewInstalledDLCs = true;
 
     // MinecrafftConsoles falls back to Windows64/DLC if nothing was found
@@ -477,7 +519,7 @@ StdStorage::EDLCStatus StdStorage::GetInstalledDLC(
         dlcDir = basePath / "Windows64/DLC";
     } else {
         fprintf(stderr, "No DLC directory, can't have any DLC installed\n");
-        return StdStorage::EDLC_Error;
+        return StdStorage::EDLC_Pending;
     }
 
     for (const auto& entry : std::filesystem::directory_iterator(dlcDir)) {
@@ -497,7 +539,11 @@ StdStorage::EDLCStatus StdStorage::GetInstalledDLC(
         m_vInstalledDLCs.push_back(data);
     }
 
-    return StdStorage::EDLC_Idle;
+    std::sort(m_vInstalledDLCs.begin(), m_vInstalledDLCs.end(),
+              [](const XCONTENT_DATA& a, const XCONTENT_DATA& b) {
+                  return std::strcmp(a.szDisplayName, b.szDisplayName) < 0;
+              });
+    return StdStorage::EDLC_Pending;
 }
 XCONTENT_DATA& StdStorage::GetDLC(unsigned int dw) {
     return m_vInstalledDLCs[dw];
@@ -506,7 +552,12 @@ std::uint32_t StdStorage::MountInstalledDLC(
     int iPad, std::uint32_t dwDLC,
     std::function<int(int, std::uint32_t, std::uint32_t)> callback,
     const char* szMountDrive) {
-    m_pMountedDLCFunc = callback;
+    if (m_iHasNewMountedDLCs || dwDLC >= m_vInstalledDLCs.size())
+        return 1;
+
+    UnmountInstalledDLC(szMountDrive);
+    m_pMountedDLCFunc = std::move(callback);
+    m_iMountedDLCPad = iPad;
     m_szMountPath = szMountDrive ? szMountDrive : m_szPackageRoot;
     m_uiCurrentMappedDLC = dwDLC;
 
@@ -522,7 +573,7 @@ unsigned int StdStorage::UnmountInstalledDLC(const char* szMountDrive) {
 
     for (auto it = m_vDLCDriveMappings.begin(); it != m_vDLCDriveMappings.end();
          ++it) {
-        if (it->m_szDirectoryPath == szDrive) {
+        if (it->m_szMountPath == szDrive) {
             m_vDLCDriveMappings.erase(it);
             return 0;
         }
@@ -531,11 +582,14 @@ unsigned int StdStorage::UnmountInstalledDLC(const char* szMountDrive) {
 }
 void StdStorage::GetMountedDLCFileList(const char* szMountDrive,
                                        std::vector<std::string>& fileList) {
-    const std::filesystem::path dlcDir =
-        m_vInstalledDLCs[m_uiCurrentMappedDLC].szFileName;
+    const std::string dlcDir = GetMountedPath(
+        std::string(szMountDrive ? szMountDrive : m_szPackageRoot) + ":");
+    if (dlcDir.empty()) return;
 
     for (const auto& entry : std::filesystem::directory_iterator(dlcDir)) {
-        if (entry.is_regular_file()) fileList.push_back(entry.path().string());
+        const auto extension = entry.path().extension();
+        if (entry.is_regular_file() && (extension == ".pck" || extension == ".PCK"))
+            fileList.push_back(entry.path().string());
     }
 }
 

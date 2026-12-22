@@ -1,5 +1,8 @@
 #pragma once
 
+#include <mutex>
+#include <vector>
+
 #include "platform/game/IPlatformGame.h"
 
 // True no-op platform game-services backend. Same role as
@@ -12,13 +15,10 @@ class StubPlatformGame : public IPlatformGame {
 public:
     void SetRichPresenceContext(int /*iPad*/, int /*contextId*/) override {}
 
-    void CaptureSaveThumbnail() override {}
+    void CaptureSaveThumbnail() override;
     void GetSaveThumbnail(std::uint8_t** thumbnailData,
-                          unsigned int* thumbnailSize) override {
-        if (thumbnailData) *thumbnailData = nullptr;
-        if (thumbnailSize) *thumbnailSize = 0;
-    }
-    void ReleaseSaveThumbnail() override {}
+                          unsigned int* thumbnailSize) override;
+    void ReleaseSaveThumbnail() override;
     void GetScreenshot(int /*iPad*/, std::uint8_t** screenshotData,
                        unsigned int* screenshotSize) override {
         if (screenshotData) *screenshotData = nullptr;
@@ -39,4 +39,8 @@ public:
                              eFileExtensionType /*eEXT*/) override {
         return -1;
     }
+
+private:
+    std::mutex thumbnailMutex;
+    std::vector<std::uint8_t> thumbnail;
 };

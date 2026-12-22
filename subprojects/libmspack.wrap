@@ -1,0 +1,6 @@
+[wrap-file]
+directory = libmspack-0.11alpha
+source_url = https://www.cabextract.org.uk/libmspack/libmspack-0.11alpha.tar.gz
+source_filename = libmspack-0.11alpha.tar.gz
+source_hash = 70dd1fb2f0aecc36791b71a1e1840e62173079eadaa081192d1c323a0eeea21b
+patch_directory = libmspack

@@ -34,6 +34,8 @@ private:
     void* m_completeFuncParam;
     bool m_bWaitForThreadToDelete;
 
+    void updateTip(bool initialise);
+
     std::string m_titleText, m_statusText;
     int m_lastTitle, m_lastStatus, m_lastProgress;
     int m_cancelText;
@@ -57,6 +59,7 @@ public:
     virtual EUIScene getSceneType() { return eUIScene_FullscreenProgress; }
     virtual void updateTooltips();
     virtual void handleDestroy();
+    virtual void handleReload();
 
     void tick();
 

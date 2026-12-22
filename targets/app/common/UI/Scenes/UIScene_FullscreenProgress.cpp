@@ -65,14 +65,8 @@ UIScene_FullscreenProgress::UIScene_FullscreenProgress(int iPad, void* initData,
     m_progressBar.init("", 0, 0, 100, 0);
 
     // set the tip
-    std::string wsText =
-        app.FormatHTMLString(m_iPad, app.GetString(app.GetNextTip()));
-
-    char startTags[64];
-    snprintf(startTags, 64, "<font color=\"#%08x\"><p align=center>",
-             app.GetHTMLColour(eHTMLColor_White));
-    wsText = startTags + wsText + "</p>";
-    m_labelTip.init(wsText);
+    m_labelTip.disableReinitialisation();
+    updateTip(true);
 
     addTimer(TIMER_FULLSCREEN_TIPS, TIMER_FULLSCREEN_TIPS_TIME);
 
@@ -356,18 +350,28 @@ void UIScene_FullscreenProgress::handlePress(F64 controlId, F64 childId) {
     }
 }
 
+void UIScene_FullscreenProgress::updateTip(bool initialise) {
+    const std::string tip =
+        app.FormatHTMLString(m_iPad, app.GetString(app.GetNextTip()));
+    char startTags[64];
+    snprintf(startTags, sizeof(startTags),
+             "<p align=\"center\"><font color=\"#%08x\">",
+             app.GetHTMLColour(eHTMLColor_White));
+    const std::string text = startTags + tip + "</font></p>";
+    if (initialise) m_labelTip.init(text);
+    m_labelTip.setLabel(text, true, true);
+}
+
+void UIScene_FullscreenProgress::handleReload() {
+    updateTip(true);
+}
+
 void UIScene_FullscreenProgress::handleTimerComplete(int id) {
     switch (id) {
-        case TIMER_FULLSCREEN_TIPS: {
+        case TIMER_FULLSCREEN_TIPS:
             // display the next tip
-            std::string wsText =
-                app.FormatHTMLString(m_iPad, app.GetString(app.GetNextTip()));
-            char startTags[64];
-            snprintf(startTags, 64, "<font color=\"#%08x\"><p align=center>",
-                     app.GetHTMLColour(eHTMLColor_White));
-            wsText = startTags + wsText + "</p>";
-            m_labelTip.setLabel(wsText);
-        } break;
+            updateTip(false);
+            break;
     }
 }
 

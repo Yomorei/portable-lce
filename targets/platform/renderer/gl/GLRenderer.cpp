@@ -563,6 +563,22 @@ struct ChunkDrawCall {
     GLsizei count;
 };
 
+static std::vector<GLuint> s_retiredChunkVAOs;
+static std::vector<GLuint> s_retiredChunkVBOs;
+
+static void releaseRetiredChunkBuffers() {
+    if (!s_retiredChunkVAOs.empty()) {
+        glDeleteVertexArrays(static_cast<GLsizei>(s_retiredChunkVAOs.size()),
+                             s_retiredChunkVAOs.data());
+        s_retiredChunkVAOs.clear();
+    }
+    if (!s_retiredChunkVBOs.empty()) {
+        glDeleteBuffers(static_cast<GLsizei>(s_retiredChunkVBOs.size()),
+                        s_retiredChunkVBOs.data());
+        s_retiredChunkVBOs.clear();
+    }
+}
+
 struct ChunkBuffer {
     GLuint vbo = 0;
     // each chunks has its one VAO now
@@ -573,11 +589,11 @@ struct ChunkBuffer {
     bool vboReady = false;
     void destroy() {
         if (vbo) {
-            glDeleteBuffers(1, &vbo);
+            s_retiredChunkVBOs.push_back(vbo);
             vbo = 0;
         }
         if (vao) {
-            glDeleteVertexArrays(1, &vao);
+            s_retiredChunkVAOs.push_back(vao);
             vao = 0;
         }
         draws.clear();
@@ -753,6 +769,10 @@ void GLRenderer::InitialiseContext() {
 }
 
 void GLRenderer::StartFrame() {
+    {
+        std::lock_guard<std::mutex> lk(s_glCallMtx);
+        releaseRetiredChunkBuffers();
+    }
     Set_matrixDirty();
     int w, h;
     SDL_GetWindowSize(s_window, &w, &h);
@@ -799,6 +819,7 @@ void GLRenderer::Shutdown() {
         std::lock_guard<std::mutex> lk(s_glCallMtx);
         for (auto& kv : s_chunkPool) kv.second.destroy();
         s_chunkPool.clear();
+        releaseRetiredChunkBuffers();
     }
     glDeleteVertexArrays(1, &s_sVAO_std);
     glDeleteBuffers(1, &s_sVBO_std);

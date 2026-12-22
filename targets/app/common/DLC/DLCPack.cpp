@@ -34,9 +34,6 @@ DLCPack::DLCPack(const std::string& name, std::uint32_t dwLicenseMask) {
     m_parentPack = nullptr;
     m_dlcMountIndex = -1;
 
-    // This pointer is for all the data used for this pack, so deleting it
-    // invalidates ALL of it's children.
-    m_data = nullptr;
 }
 
 DLCPack::~DLCPack() {
@@ -50,19 +47,10 @@ DLCPack::~DLCPack() {
         }
     }
 
-    // This pointer is for all the data used for this pack, so deleting it
-    // invalidates ALL of it's children.
-    if (m_data) {
 #if !defined(_CONTENT_PACKAGE)
+    if (!m_data.empty())
         printf("Deleting data for DLC pack %s\n", m_packName.c_str());
 #endif
-        // For the same reason, don't delete data pointer for any child pack as
-        // it just points to a region within the parent pack that has already
-        // been freed
-        if (m_parentPack == nullptr) {
-            delete[] m_data;
-        }
-    }
 }
 
 int DLCPack::GetDLCMountIndex() {

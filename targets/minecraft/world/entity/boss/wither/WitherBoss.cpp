@@ -52,8 +52,6 @@ bool LivingEntitySelector::matches(std::shared_ptr<Entity> entity) const {
 }
 
 WitherBoss::WitherBoss(Level* level) : Monster(level) {
-    // 4jcraft: moved to per-instance
-    livingEntitySelector = new LivingEntitySelector();
     // 4J Stu - This function call had to be moved here from the Entity ctor to
     // ensure that the derived version of the function is called
     this->defineSynchedData();
@@ -91,7 +89,7 @@ WitherBoss::WitherBoss(Level* level) : Monster(level) {
     targetSelector.addGoal(1, new HurtByTargetGoal(this, false));
     targetSelector.addGoal(
         2, new NearestAttackableTargetGoal(this, typeid(Mob), 0, false, false,
-                                           livingEntitySelector));
+                                           &livingEntitySelector));
 
     xpReward = Enemy::XP_REWARD_BOSS;
 }
@@ -279,7 +277,7 @@ void WitherBoss::newServerAiStep() {
                 AABB grown = bb.grow(20, 8, 20);
                 std::vector<std::shared_ptr<Entity> >* entities =
                     level->getEntitiesOfClass(typeid(LivingEntity), &grown,
-                                              livingEntitySelector);
+                                              &livingEntitySelector);
                 // randomly try to find a target 10 times
                 for (int attempt = 0; attempt < 10 && !entities->empty();
                      attempt++) {

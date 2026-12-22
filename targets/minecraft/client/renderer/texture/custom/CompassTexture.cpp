@@ -54,6 +54,12 @@ void CompassTexture::cycleFrames() {
 void CompassTexture::updateFromPosition(Level* level, double x, double z,
                                         double yRot, bool noNeedle,
                                         bool instant) {
+    CompassTexture* data = m_dataTexture != nullptr ? m_dataTexture : this;
+    if (data->source == nullptr || data->frames == nullptr ||
+        data->frames->empty()) {
+        return;
+    }
+
     double rott = 0;
     if (level != nullptr && !noNeedle) {
         Pos* spawnPos = level->getSharedSpawnPos();
@@ -81,31 +87,13 @@ void CompassTexture::updateFromPosition(Level* level, double x, double z,
     }
 
     // 4J Stu - We share data with another texture
-    if (m_dataTexture != nullptr) {
-        int newFrame = (int)(((rot / (std::numbers::pi * 2)) + 1.0) *
-                             m_dataTexture->frames->size()) %
-                       m_dataTexture->frames->size();
-        while (newFrame < 0) {
-            newFrame = (newFrame + m_dataTexture->frames->size()) %
-                       m_dataTexture->frames->size();
-        }
-        if (newFrame != frame) {
-            frame = newFrame;
-            m_dataTexture->source->blit(this->x, this->y,
-                                        m_dataTexture->frames->at(this->frame),
-                                        rotated);
-        }
-    } else {
-        int newFrame =
-            (int)(((rot / (std::numbers::pi * 2)) + 1.0) * frames->size()) %
-            frames->size();
-        while (newFrame < 0) {
-            newFrame = (newFrame + frames->size()) % frames->size();
-        }
-        if (newFrame != frame) {
-            frame = newFrame;
-            source->blit(this->x, this->y, frames->at(this->frame), rotated);
-        }
+    const int frameCount = static_cast<int>(data->frames->size());
+    int newFrame = static_cast<int>(((rot / (std::numbers::pi * 2)) + 1.0) * frameCount) %
+                   frameCount;
+    if (newFrame < 0) newFrame += frameCount;
+    if (newFrame != frame) {
+        frame = newFrame;
+        data->source->blit(this->x, this->y, data->frames->at(frame), rotated);
     }
 }
 

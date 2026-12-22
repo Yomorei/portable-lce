@@ -246,14 +246,10 @@ static GLuint gdraw_vao = 0;
 typedef void(APIENTRY* gdraw_vtxattrib_fn)(GLuint, GLint, GLenum, GLboolean,
                                            GLsizei, const void*);
 static gdraw_vtxattrib_fn gdraw_real_vtxattrib = NULL;
-static GLuint gdraw_screenvbo = 0;
-static const void* gdraw_screenvbo_base = NULL;
-static size_t gdraw_expected_vbo_size = 0;
 
 typedef void(APIENTRY* gdraw_drawelements_fn)(GLenum mode, GLsizei count,
                                               GLenum type, const void* indices);
 static gdraw_drawelements_fn gdraw_real_drawelements = NULL;
-static GLuint gdraw_screenibo = 0;
 
 typedef GLuint(APIENTRY* gdraw_createshader_fn)(GLenum);
 typedef void(APIENTRY* gdraw_shadersource_fn)(GLuint, GLsizei, const GLchar**,
@@ -655,84 +651,11 @@ static void gdraw_TexSubImage2D(GLenum target, GLint level, GLint xoff,
 #undef glTexSubImage2D
 #define glTexSubImage2D gdraw_TexSubImage2D
 
-// vbo emu
-static void gdraw_ClientVertexAttribPointer(GLuint index, GLint size,
-                                            GLenum type, GLboolean normalized,
-                                            GLsizei stride,
-                                            const void* pointer) {
-    if (gdraw_glBindVertexArray && gdraw_vao) {
-        GLint current_vao = 0;
-        glGetIntegerv(GL_VERTEX_ARRAY_BINDING, &current_vao);
-        if ((GLuint)current_vao != gdraw_vao)
-            gdraw_glBindVertexArray(gdraw_vao);
-    }
-
-    GLint current_vbo = 0;
-    glGetIntegerv(GL_ARRAY_BUFFER_BINDING, &current_vbo);
-
-    if (current_vbo != 0 && current_vbo != (GLint)gdraw_screenvbo) {
-        // no touchies
-        gdraw_real_vtxattrib(index, size, type, normalized, stride, pointer);
-        return;
-    }
-
-    if (pointer == NULL) {
-        gdraw_real_vtxattrib(index, size, type, normalized, stride, pointer);
-        return;
-    }
-
-    ptrdiff_t offset =
-        gdraw_screenvbo_base
-            ? ((const char*)pointer - (const char*)gdraw_screenvbo_base)
-            : -1;
-
-    if (gdraw_screenvbo_base == NULL || offset < 0 ||
-        offset >= (ptrdiff_t)gdraw_expected_vbo_size) {
-        if (!gdraw_screenvbo) glGenBuffers(1, &gdraw_screenvbo);
-        glBindBuffer(GL_ARRAY_BUFFER, gdraw_screenvbo);
-
-        size_t upload_size = gdraw_expected_vbo_size > 0
-                                 ? (gdraw_expected_vbo_size + 256)
-                                 : 65536;
-        glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)upload_size, pointer,
-                     GL_STREAM_DRAW);
-
-        gdraw_screenvbo_base = pointer;
-        gdraw_real_vtxattrib(index, size, type, normalized, stride,
-                             (const void*)0);
-    } else {
-        glBindBuffer(GL_ARRAY_BUFFER, gdraw_screenvbo);
-        gdraw_real_vtxattrib(index, size, type, normalized, stride,
-                             (const void*)offset);
-    }
-}
-
+// Vertex and index buffers are uploaded by the draw paths.
 #undef glVertexAttribPointer
-#define glVertexAttribPointer gdraw_ClientVertexAttribPointer
-
-// fake ibo
-static void hooked_glDrawElements(GLenum mode, GLsizei count, GLenum type,
-                                  const void* indices) {
-    GLint current_ibo = 0;
-    glGetIntegerv(GL_ELEMENT_ARRAY_BUFFER_BINDING, &current_ibo);
-
-    if (current_ibo == 0 && indices != NULL) {
-        if (!gdraw_screenibo) glGenBuffers(1, &gdraw_screenibo);
-        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, gdraw_screenibo);
-
-        size_t index_size = (type == GL_UNSIGNED_SHORT)  ? 2
-                            : (type == GL_UNSIGNED_BYTE) ? 1
-                                                         : 4;
-        glBufferData(GL_ELEMENT_ARRAY_BUFFER, (GLsizeiptr)(count * index_size),
-                     indices, GL_STREAM_DRAW);
-
-        gdraw_real_drawelements(mode, count, type, (const void*)0);
-    } else {
-        gdraw_real_drawelements(mode, count, type, indices);
-    }
-}
-
-#define glDrawElements hooked_glDrawElements
+#define glVertexAttribPointer gdraw_real_vtxattrib
+#undef glDrawElements
+#define glDrawElements gdraw_real_drawelements
 
 // dummy shader for glUseProgram(0) safety
 static void gdraw_UseProgramSafe(GLuint program) {
@@ -794,12 +717,10 @@ static void gdraw_FramebufferRenderbufferSafe(GLenum target, GLenum attachment,
     }
 }
 #define glFramebufferRenderbuffer_SAFE gdraw_FramebufferRenderbufferSafe
+#undef glFramebufferRenderbuffer
 #define glFramebufferRenderbuffer glFramebufferRenderbuffer_SAFE
 
 #include "gdraw_gl_shared.inl"
-
-#undef glVertexAttribPointer
-#define glVertexAttribPointer gdraw_real_vtxattrib
 
 static int hasext_core(const char* name) {
     GLint n = 0;
@@ -811,37 +732,6 @@ static int hasext_core(const char* name) {
         if (e && strcmp(e, name) == 0) return 1;
     }
     return 0;
-}
-
-static gdraw_draw_indexed_triangles* real_DrawIndexedTriangles = NULL;
-
-static void RADLINK hooked_DrawIndexedTriangles(GDrawRenderState* r,
-                                                GDrawPrimitive* prim,
-                                                GDrawVertexBuffer* buf,
-                                                GDrawStats* stats) {
-    if (buf == NULL && prim != NULL && prim->vertices != NULL) {
-        size_t stride = 8;
-        if (prim->vertex_format == GDRAW_vformat_v2aa)
-            stride = 16;
-        else if (prim->vertex_format == GDRAW_vformat_v2tc2)
-            stride = 16;
-        else if (prim->vertex_format == GDRAW_vformat_ihud1)
-            stride = 20;
-        gdraw_expected_vbo_size = prim->num_vertices * stride;
-    } else {
-        gdraw_expected_vbo_size = 0;
-    }
-    gdraw_screenvbo_base = NULL;  // Force VBO re-upload for each primitive
-    real_DrawIndexedTriangles(r, prim, buf, stats);
-}
-
-static gdraw_filter_quad* real_FilterQuad = NULL;
-
-static void RADLINK hooked_FilterQuad(GDrawRenderState* r, S32 x0, S32 y0,
-                                      S32 x1, S32 y1, GDrawStats* stats) {
-    gdraw_expected_vbo_size = 4 * 20;  // 4 vertices, max stride
-    gdraw_screenvbo_base = NULL;
-    real_FilterQuad(r, x0, y0, x1, y1, stats);
 }
 
 static gdraw_rendering_begin* real_RenderingBegin = NULL;
@@ -898,13 +788,7 @@ GDrawFunctions* gdraw_GL_CreateContext(S32 w, S32 h, S32 msaa_samples) {
     GDrawFunctions* funcs = create_context(w, h);
     if (!funcs) return NULL;
 
-    // hook the vtable entries for VBO reset and render state
-    real_DrawIndexedTriangles = funcs->DrawIndexedTriangles;
-    funcs->DrawIndexedTriangles = hooked_DrawIndexedTriangles;
-
-    real_FilterQuad = funcs->FilterQuad;
-    funcs->FilterQuad = hooked_FilterQuad;
-
+    // Reset render state at the beginning of each frame.
     real_RenderingBegin = funcs->RenderingBegin;
     funcs->RenderingBegin = hooked_RenderingBegin;
     funcs->ClearID = gdraw_ClearID;

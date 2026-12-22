@@ -3,7 +3,7 @@
 project(
     'portable-lce',
     ['cpp', 'c'],
-    version: '0.1.0',
+    version: '0.1.1',
     meson_version: '>= 1.3',
     default_options: [
         'cpp_std=c++20',

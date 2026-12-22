@@ -6,8 +6,6 @@
 #include <limits>
 #include <vector>
 
-#include "app/common/Audio/SoundEngine.h"
-#include "app/common/DLC/DLCAudioFile.h"
 #include "app/common/DLC/DLCColourTableFile.h"
 #include "app/common/DLC/DLCGameRulesHeader.h"
 #include "app/common/DLC/DLCLocalisationFile.h"
@@ -117,27 +115,29 @@ void DLCTexturePack::loadComparison() {
     }
 }
 
-void DLCTexturePack::loadName() {
-    texname = "";
+std::string DLCTexturePack::getName() {
+    const std::string value =
+        m_stringTable ? m_stringTable->getString("IDS_DISPLAY_NAME") : "";
+    return value.empty() ? m_dlcInfoPack->getName() : value;
+}
 
-    if (m_dlcInfoPack->GetPackID() & 1024) {
-        if (m_stringTable != nullptr) {
-            texname = m_stringTable->getString("IDS_DISPLAY_NAME");
-            m_wsWorldName = m_stringTable->getString("IDS_WORLD_NAME");
-        }
-    } else {
-        if (m_stringTable != nullptr) {
-            texname = m_stringTable->getString("IDS_DISPLAY_NAME");
-        }
-    }
+std::string DLCTexturePack::getWorldName() {
+    const std::string value =
+        m_stringTable ? m_stringTable->getString("IDS_WORLD_NAME") : "";
+    return value.empty() ? getName() : value;
+}
+
+std::string DLCTexturePack::getDesc1() {
+    return m_stringTable ? m_stringTable->getString("IDS_TP_DESCRIPTION") : "";
+}
+
+void DLCTexturePack::loadName() {
+    texname = getName();
+    m_wsWorldName = getWorldName();
 }
 
 void DLCTexturePack::loadDescription() {
-    desc1 = "";
-
-    if (m_stringTable != nullptr) {
-        desc1 = m_stringTable->getString("IDS_TP_DESCRIPTION");
-    }
+    desc1 = getDesc1();
 }
 
 std::string DLCTexturePack::getResource(const std::string& name) {
@@ -237,6 +237,7 @@ void DLCTexturePack::loadColourTable() {
         DLCColourTableFile* colourFile =
             (DLCColourTableFile*)m_dlcDataPack->getFile(
                 DLCManager::e_DLCType_ColourTable, "colours.col");
+        if (m_bUsingDefaultColourTable) delete m_colourTable;
         m_colourTable = colourFile->getColourTable();
         m_bUsingDefaultColourTable = false;
     } else {
@@ -309,10 +310,13 @@ int DLCTexturePack::onPackMounted(int iPad, std::uint32_t dwErr,
         std::string dataFilePath =
             texturePack->m_dlcInfoPack->getFullDataPath();
         if (!dataFilePath.empty()) {
+            const std::string resolvedDataPath =
+                getFilePath(texturePack->m_dlcInfoPack->GetPackID(),
+                            dataFilePath);
+            Log::info("Loading texture pack data: %s\n",
+                      resolvedDataPath.c_str());
             if (!gameServices().dlcReadDataFile(
-                    dwFilesProcessed,
-                    getFilePath(texturePack->m_dlcInfoPack->GetPackID(),
-                                dataFilePath),
+                    dwFilesProcessed, resolvedDataPath,
                     texturePack->m_dlcDataPack)) {
                 delete texturePack->m_dlcDataPack;
                 texturePack->m_dlcDataPack = nullptr;
@@ -331,6 +335,7 @@ int DLCTexturePack::onPackMounted(int iPad, std::uint32_t dwErr,
                                 For all the GameRuleHeader files we find
                 */
                 DLCPack* pack = texturePack->m_dlcInfoPack->GetParentPack();
+                if (pack == nullptr) pack = texturePack->m_dlcInfoPack;
                 LevelGenerationOptions* levelGen =
                     gameServices().getLevelGenerationOptions();
                 if (levelGen != nullptr && !levelGen->hasLoadedData()) {
@@ -386,34 +391,6 @@ int DLCTexturePack::onPackMounted(int iPad, std::uint32_t dwErr,
                     }
                 }
 
-                // any audio data?
-                // DLCPack *pack = texturePack->m_dlcInfoPack->GetParentPack();
-                if (pack->getDLCItemsCount(DLCManager::e_DLCType_Audio) > 0) {
-                    DLCAudioFile* dlcFile = (DLCAudioFile*)pack->getFile(
-                        DLCManager::e_DLCType_Audio, 0);
-                    texturePack->setHasAudio(true);
-                    // init the streaming sound ids for this texture pack
-                    int iOverworldStart, iNetherStart, iEndStart;
-                    int iOverworldC, iNetherC, iEndC;
-
-                    iOverworldStart = 0;
-                    iOverworldC = dlcFile->GetCountofType(
-                        DLCAudioFile::e_AudioType_Overworld);
-                    iNetherStart = iOverworldC;
-                    iNetherC = dlcFile->GetCountofType(
-                        DLCAudioFile::e_AudioType_Nether);
-                    iEndStart = iOverworldC + iNetherC;
-                    iEndC =
-                        dlcFile->GetCountofType(DLCAudioFile::e_AudioType_End);
-
-                    static_cast<SoundEngine*>(
-                        Minecraft::GetInstance()->soundEngine)
-                        ->SetStreamingSounds(
-                            iOverworldStart, iOverworldStart + iOverworldC,
-                            iNetherStart, iNetherStart + iNetherC, iEndStart,
-                            iEndStart + iEndC,
-                            iEndStart + iEndC);  // push the CD start to after
-                }
             }
             texturePack->loadColourTable();
         }
@@ -455,9 +432,14 @@ void DLCTexturePack::unloadUI() {
     }
     AbstractTexturePack::unloadUI();
 
+    if (m_bUsingDefaultColourTable) delete m_colourTable;
+    m_colourTable = nullptr;
+    m_bUsingDefaultColourTable = true;
+
     gameServices().dlcRemovePack(m_dlcDataPack);
     m_dlcDataPack = nullptr;
     delete m_archiveFile;
+    m_archiveFile = nullptr;
     m_bHasLoadedData = false;
 
     bUILoaded = false;

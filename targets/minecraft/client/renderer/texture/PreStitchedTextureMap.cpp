@@ -44,10 +44,8 @@ PreStitchedTextureMap::PreStitchedTextureMap(int type, const std::string& name,
 void PreStitchedTextureMap::stitch() {
     // Animated StitchedTextures store a vector of textures for each frame of
     // the animation. Free any pre-existing ones here.
-    for (auto it = animatedTextures.begin(); it != animatedTextures.end();
-         ++it) {
-        StitchedTexture* animatedStitchedTexture = *it;
-        animatedStitchedTexture->freeFrameTextures();
+    for (auto& entry : texturesByName) {
+        static_cast<StitchedTexture*>(entry.second)->freeFrameTextures();
     }
 
     loadUVs();
@@ -135,7 +133,16 @@ void PreStitchedTextureMap::stitch() {
     for (auto it = texturesByName.begin(); it != texturesByName.end(); ++it) {
         StitchedTexture* preStitched = (StitchedTexture*)(it->second);
 
-        makeTextureAnimated(texturePack, preStitched);
+        if (preStitched->hasOwnData()) {
+            makeTextureAnimated(texturePack, preStitched);
+        }
+    }
+
+    for (auto& entry : texturesByName) {
+        auto* texture = static_cast<StitchedTexture*>(entry.second);
+        if (!texture->hasOwnData() && texture->getFrames() > 0) {
+            animatedTextures.push_back(texture);
+        }
     }
     // missingPosition = (StitchedTexture
     // *)texturesByName.find(NAME_MISSING_TEXTURE)->second;
@@ -146,11 +153,6 @@ void PreStitchedTextureMap::stitch() {
 
 void PreStitchedTextureMap::makeTextureAnimated(TexturePack* texturePack,
                                                 StitchedTexture* tex) {
-    if (!tex->hasOwnData()) {
-        animatedTextures.push_back(tex);
-        return;
-    }
-
     std::string textureFileName = tex->m_fileName;
 
     std::string animString =
@@ -164,7 +166,8 @@ void PreStitchedTextureMap::makeTextureAnimated(TexturePack* texturePack,
         std::vector<Texture*>* frames =
             TextureManager::getInstance()->createTextures(filename, m_mipMap);
         if (frames == nullptr || frames->empty()) {
-            return;  // Couldn't load a texture, skip it
+            delete frames;
+            return;
         }
 
         Texture* first = frames->at(0);
@@ -174,7 +177,7 @@ void PreStitchedTextureMap::makeTextureAnimated(TexturePack* texturePack,
             first->getHeight() != tex->getHeight()) {
             Log::info("%s - first w - %d, h - %d, tex w - %d, h - %d\n",
                       textureFileName.c_str(), first->getWidth(),
-                      tex->getWidth(), first->getHeight(), tex->getHeight());
+                      first->getHeight(), tex->getWidth(), tex->getHeight());
             assert(0);
         }
 #endif

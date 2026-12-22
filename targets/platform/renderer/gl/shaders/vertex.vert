@@ -52,7 +52,9 @@ void main() {
     }
 
     float eDist = length(eyePos.xyz);
-    if      (uFogMode == 1) vFogFactor = clamp((uFogEnd - eDist) / max(uFogEnd - uFogStart, 1e-4), 0.0, 1.0);
+    float fogRange = uFogEnd - uFogStart;
+    float fogDenom = fogRange < 0.0 ? min(fogRange, -1e-4) : max(fogRange, 1e-4);
+    if      (uFogMode == 1) vFogFactor = clamp((uFogEnd - eDist) / fogDenom, 0.0, 1.0);
     else if (uFogMode == 2) vFogFactor = clamp(exp(-uFogDensity * eDist), 0.0, 1.0);
     else if (uFogMode == 3) { float d = uFogDensity * eDist; vFogFactor = clamp(exp(-d*d), 0.0, 1.0); }
     else                    vFogFactor = 1.0;

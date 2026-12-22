@@ -656,7 +656,7 @@ unsigned int MenuController::createImageTextData(std::uint8_t* textMetadata,
 
     strcpy((char*)&textMetadata[iTextMetadataBytes], "4J_TEXTUREPACK");
     snprintf((char*)&textMetadata[iTextMetadataBytes + 15], 9, "%X",
-             uiHostOptions);
+             uiTexturePackId);
 
     iTextMetadataBytes += 15;
     while (textMetadata[iTextMetadataBytes] != 0) iTextMetadataBytes++;

@@ -166,8 +166,12 @@ private:
 
     static std::uint32_t m_dwTrialTimerLimitSecs;
 
-    std::unordered_map<std::string, std::vector<uint8_t>>
-        m_substitutionTextures;
+    struct SubstitutionTexture {
+        std::vector<uint8_t> data;
+        S32 logicalSize;
+    };
+
+    std::unordered_map<std::string, SubstitutionTexture> m_substitutionTextures;
 
     typedef struct _CachedMovieData {
         std::vector<uint8_t> m_ba;
@@ -315,7 +319,7 @@ protected:
         void* user_callback_data, void* destroy_callback_data,
         GDrawTexture* handle);
 
-    virtual GDrawTexture* getSubstitutionTexture(int textureId) {
+    virtual GDrawTexture* getSubstitutionTexture(int textureId, int width, int height) {
         return nullptr;
     }
     virtual void destroySubstitutionTexture(void* destroyCallBackData,
@@ -324,7 +328,8 @@ protected:
 public:
     void registerSubstitutionTexture(const std::string& textureName,
                                      std::uint8_t* pbData,
-                                     unsigned int dwLength);
+                                     unsigned int dwLength,
+                                     S32 logicalSize = 64);
     void unregisterSubstitutionTexture(const std::string& textureName,
                                        bool deleteData);
 

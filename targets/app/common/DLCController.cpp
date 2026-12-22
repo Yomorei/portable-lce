@@ -158,9 +158,8 @@ int DLCController::dlcMountedCallback(int iPad, std::uint32_t dwErr,
             pack->SetDLCMountIndex(m_iTotalDLCInstalled);
             pack->SetDLCDeviceID(ContentData.DeviceID);
             app.m_dlcManager.addPack(pack);
-            handleDLC(pack);
-
-            if (pack->getDLCItemsCount(DLCManager::e_DLCType_Texture) > 0) {
+            if (handleDLC(pack) &&
+                pack->getDLCItemsCount(DLCManager::e_DLCType_Texture) > 0) {
                 Minecraft::GetInstance()->skins->addTexturePackFromDLC(
                     pack, pack->GetPackId());
             }
@@ -183,7 +182,7 @@ int DLCController::dlcMountedCallback(int iPad, std::uint32_t dwErr,
 }
 #undef CONTENT_DATA_DISPLAY_NAME
 
-void DLCController::handleDLC(DLCPack* pack) {
+bool DLCController::handleDLC(DLCPack* pack) {
     unsigned int dwFilesProcessed = 0;
     std::vector<std::string> dlcFilenames;
     PlatformStorage.GetMountedDLCFileList("DLCDrive", dlcFilenames);
@@ -191,7 +190,11 @@ void DLCController::handleDLC(DLCPack* pack) {
         app.m_dlcManager.readDLCDataFile(dwFilesProcessed, dlcFilenames[i],
                                          pack);
     }
-    if (dwFilesProcessed == 0) app.m_dlcManager.removePack(pack);
+    if (dwFilesProcessed == 0) {
+        app.m_dlcManager.removePack(pack);
+        return false;
+    }
+    return true;
 }
 
 void DLCController::addCreditText(const char* lpStr) {

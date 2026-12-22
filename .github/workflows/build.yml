@@ -1,0 +1,104 @@
+name: Release builds
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: ${{ matrix.package }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-2022
+            package: windows-x64
+            jobs: 4
+            args: --vsenv -Dui_backend=shiggy -Dzlib:unity=off -Dsdl2:unity=off
+          - os: ubuntu-24.04
+            package: linux-x64-beta
+            jobs: 4
+            args: -Dui_backend=shiggy -Dcpp_args=-stdlib=libc++ -Dcpp_link_args=-stdlib=libc++
+          - os: macos-15
+            package: macos-arm64-beta
+            jobs: 2
+            args: -Dui_backend=java
+
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Install build tools
+        run: python -m pip install meson ninja
+
+      - name: Install Linux dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential libsdl2-dev libgl-dev libglu1-mesa-dev libpthread-stubs0-dev libglm-dev
+          curl -fsSL https://apt.llvm.org/llvm.sh -o "$RUNNER_TEMP/llvm.sh"
+          sudo bash "$RUNNER_TEMP/llvm.sh" 20
+          sudo apt-get install -y libc++-20-dev libc++abi-20-dev
+          echo "CC=clang-20" >> "$GITHUB_ENV"
+          echo "CXX=clang++-20" >> "$GITHUB_ENV"
+
+      - name: Install macOS dependencies
+        if: runner.os == 'macOS'
+        run: brew install sdl2 glfw glm
+
+      - name: Configure
+        run: meson setup build --buildtype=release ${{ matrix.args }}
+
+      - name: Build
+        run: meson compile -C build -j ${{ matrix.jobs }}
+
+      - name: Verify Linux linkage
+        if: runner.os == 'Linux'
+        run: |
+          file build/targets/app/Minecraft.Client
+          ldd build/targets/app/Minecraft.Client | tee /tmp/portable-lce-linkage.txt
+          if grep -q 'not found' /tmp/portable-lce-linkage.txt; then exit 1; fi
+
+      - name: Inspect macOS binary
+        if: runner.os == 'macOS'
+        run: |
+          file build/targets/app/Minecraft.Client
+          otool -L build/targets/app/Minecraft.Client
+
+      - name: Get package version
+        id: project
+        run: |
+          version=$(meson introspect build --projectinfo | python -c 'import json, sys; print(json.load(sys.stdin)["version"])')
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          mkdir -p dist
+
+      - name: Package Windows executable
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: Compress-Archive -LiteralPath build/targets/app/Minecraft.Client.exe,README.md,changelogs.md -DestinationPath dist/portable-lce-v${{ steps.project.outputs.version }}-${{ matrix.package }}.zip
+
+      - name: Package Unix executable
+        if: runner.os != 'Windows'
+        run: tar -czf dist/portable-lce-v${{ steps.project.outputs.version }}-${{ matrix.package }}.tar.gz -C build/targets/app Minecraft.Client -C "$GITHUB_WORKSPACE" README.md changelogs.md
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: portable-lce-v${{ steps.project.outputs.version }}-${{ matrix.package }}
+          path: dist/
+          if-no-files-found: error
+          retention-days: 14

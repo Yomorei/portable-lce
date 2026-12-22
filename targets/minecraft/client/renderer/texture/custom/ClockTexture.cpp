@@ -27,11 +27,18 @@ ClockTexture::ClockTexture(int iPad, ClockTexture* dataTexture)
 }
 
 void ClockTexture::cycleFrames() {
+    ClockTexture* data = m_dataTexture != nullptr ? m_dataTexture : this;
+    if (data->source == nullptr || data->frames == nullptr ||
+        data->frames->empty()) {
+        return;
+    }
+
     Minecraft* mc = Minecraft::GetInstance();
 
     double rott = 0;
     if (m_iPad >= 0 && m_iPad < XUSER_MAX_COUNT && mc->level != nullptr &&
-        mc->localplayers[m_iPad] != nullptr) {
+        mc->localplayers[m_iPad] != nullptr &&
+        mc->localplayers[m_iPad]->level != nullptr) {
         float time = mc->localplayers[m_iPad]->level->getTimeOfDay(1);
         rott = time;
         if (!mc->localplayers[m_iPad]->level->dimension->isNaturalDimension()) {
@@ -54,27 +61,13 @@ void ClockTexture::cycleFrames() {
     rot += rota;
 
     // 4J Stu - We share data with another texture
-    if (m_dataTexture != nullptr) {
-        int newFrame = (int)((rot + 1.0) * m_dataTexture->frames->size()) %
-                       m_dataTexture->frames->size();
-        while (newFrame < 0) {
-            newFrame = (newFrame + m_dataTexture->frames->size()) %
-                       m_dataTexture->frames->size();
-        }
-        if (newFrame != frame) {
-            frame = newFrame;
-            m_dataTexture->source->blit(
-                x, y, m_dataTexture->frames->at(this->frame), rotated);
-        }
-    } else {
-        int newFrame = (int)((rot + 1.0) * frames->size()) % frames->size();
-        while (newFrame < 0) {
-            newFrame = (newFrame + frames->size()) % frames->size();
-        }
-        if (newFrame != frame) {
-            frame = newFrame;
-            source->blit(x, y, frames->at(this->frame), rotated);
-        }
+    const int frameCount = static_cast<int>(data->frames->size());
+    int newFrame = static_cast<int>((rot + 1.0) * frameCount) %
+                   frameCount;
+    if (newFrame < 0) newFrame += frameCount;
+    if (newFrame != frame) {
+        frame = newFrame;
+        data->source->blit(this->x, this->y, data->frames->at(frame), rotated);
     }
 }
 

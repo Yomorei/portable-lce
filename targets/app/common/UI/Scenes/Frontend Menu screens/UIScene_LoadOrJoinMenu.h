@@ -53,6 +53,7 @@ protected:
     UIControl_SaveList m_buttonListSaves;
     UIControl_SaveList m_buttonListGames;
     UIControl_Label m_labelSavesListTitle, m_labelJoinListTitle, m_labelNoGames;
+    UIControl_Label m_labelSaveSize;
     UIControl m_controlSavesTimer, m_controlJoinTimer;
 
 private:
@@ -63,6 +64,7 @@ private:
     UI_MAP_ELEMENT(m_labelSavesListTitle, "SavesListTitle")
     UI_MAP_ELEMENT(m_labelJoinListTitle, "JoinListTitle")
     UI_MAP_ELEMENT(m_labelNoGames, "NoGames")
+    UI_MAP_ELEMENT(m_labelSaveSize, "SaveSizeBar")
 
     UI_MAP_ELEMENT(m_controlSavesTimer, "SavesTimer")
     UI_MAP_ELEMENT(m_controlJoinTimer, "JoinTimer")

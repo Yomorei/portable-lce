@@ -25,7 +25,7 @@ protected:
     virtual void setTileOrigin(S32 xPos, S32 yPos);
 
 public:
-    GDrawTexture* getSubstitutionTexture(int textureId);
+    GDrawTexture* getSubstitutionTexture(int textureId, int width, int height);
     void destroySubstitutionTexture(void* destroyCallBackData,
                                     GDrawTexture* handle);
 

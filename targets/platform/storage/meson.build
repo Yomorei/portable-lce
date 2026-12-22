@@ -2,6 +2,7 @@ lib_platform_storage_std = static_library(
     'platform_storage_std',
     files('std/StdStorage.cpp'),
     include_directories: include_directories('../../'),
+    dependencies: dependency('zlib'),
     cpp_args: global_cpp_args + global_cpp_defs,
 )
 

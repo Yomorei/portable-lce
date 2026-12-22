@@ -62,9 +62,15 @@ app = executable(
     install_dir: '',
 )
 
+lzx_decoder = subproject('libmspack').get_variable('lzx_decoder')
+
 custom_target(
     'copy_assets_to_app',
-    input: [app, media_archive],
+    input: [app, media_archive, lzx_decoder],
+    depend_files: files(
+        '../../scripts/copy_assets_to_app.py',
+        '../../scripts/legacy_lzx.py',
+    ),
     output: 'assets.stamp',
     command: [
         python,
@@ -74,6 +80,7 @@ custom_target(
         meson.current_build_dir(),
         '@INPUT1@',
         '@OUTPUT@',
+        '@INPUT2@',
     ],
     build_by_default: true,
 )

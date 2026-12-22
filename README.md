@@ -11,9 +11,19 @@
 
 This project is a heavily modified version of the Minecraft Console Legacy Edition codebase, aimed at porting old Minecraft (TU19/1.6.1) to different platforms and refactoring the codebase to improve organization and use modern C++ features.
 
+## Downloads
+
+[![Release builds](https://github.com/Yomorei/portable-lce/actions/workflows/build.yml/badge.svg)](https://github.com/Yomorei/portable-lce/actions/workflows/build.yml)
+
+- Windows x64: standard release.
+- Linux x64: experimental beta.
+- macOS arm64: experimental beta.
+
+See [changelogs.md](changelogs.md) for changes and known issues.
+
 ## Status
 
-|  | [![Linux](https://github.com/portable-lce/portable-lce/actions/workflows/build-linux.yml/badge.svg)](https://github.com/portable-lce/portable-lce/actions/workflows/build-linux.yml) | [![Windows](https://github.com/portable-lce/portable-lce/actions/workflows/build-windows.yml/badge.svg)](https://github.com/portable-lce/portable-lce/actions/workflows/build-windows.yml) | [![macOS](https://github.com/portable-lce/portable-lce/actions/workflows/build-macos.yml/badge.svg)](https://github.com/portable-lce/portable-lce/actions/workflows/build-macos.yml) |
+|  | Linux x64 | Windows x64 | macOS arm64 |
 | - | - | - | - |
 | **app** | `desktop` | `desktop` | `desktop` |
 | **ui** | `java`, `shiggy`[^2] | `java`, `shiggy`[^2] | `java` |
@@ -39,9 +49,6 @@ These platforms are currently work-in-progress:
 - **Emscripten**: Works except for audio. Predates a major refactor, and requires a rebase. `ui-backend=java` only.
 
 ---
-
-## Join our community:
-* **Discord:** https://discord.gg/SC6WCZezry
 
 ## Building (Linux)
 

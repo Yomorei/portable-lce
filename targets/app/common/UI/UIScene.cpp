@@ -60,7 +60,7 @@ UIScene::UIScene(int iPad, UILayer* parentLayer) {
 
 UIScene::~UIScene() {
     /* Destroy the Iggy player. */
-    IggyPlayerDestroy(swf);
+    if (swf) IggyPlayerDestroy(swf);
 
     for (auto it = m_registeredTextures.begin();
          it != m_registeredTextures.end(); ++it) {
@@ -76,7 +76,7 @@ UIScene::~UIScene() {
 
 void UIScene::destroyMovie() {
     /* Destroy the Iggy player. */
-    IggyPlayerDestroy(swf);
+    if (swf) IggyPlayerDestroy(swf);
     swf = nullptr;
     m_hasSetSafeZoneMethod = false;
 
@@ -1091,9 +1091,10 @@ void UIScene::externalCallback(IggyExternalFunctionCallUTF16* call) {
 void UIScene::registerSubstitutionTexture(const std::string& textureName,
                                           std::uint8_t* pbData,
                                           unsigned int dwLength,
-                                          bool deleteData) {
+                                          bool deleteData,
+                                          S32 logicalSize) {
     m_registeredTextures[textureName] = deleteData;
-    ui.registerSubstitutionTexture(textureName, pbData, dwLength);
+    ui.registerSubstitutionTexture(textureName, pbData, dwLength, logicalSize);
 }
 
 bool UIScene::hasRegisteredSubstitutionTexture(const std::string& textureName) {

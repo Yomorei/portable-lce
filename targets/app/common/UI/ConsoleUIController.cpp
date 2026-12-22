@@ -126,9 +126,8 @@ void ConsoleUIController::setTileOrigin(S32 xPos, S32 yPos) {
     gdraw_GL_SetTileOrigin(xPos, yPos, 0);
 }
 
-GDrawTexture* ConsoleUIController::getSubstitutionTexture(int textureId) {
-    // todo impl
-    return nullptr;
+GDrawTexture* ConsoleUIController::getSubstitutionTexture(int textureId, int width, int height) {
+    return gdraw_GL_WrappedTextureCreate(textureId, width, height, 0);
 }
 
 void ConsoleUIController::destroySubstitutionTexture(void* destroyCallBackData,

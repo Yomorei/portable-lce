@@ -44,7 +44,7 @@ private:
     int destroyBlocksTick;
 
     // 4jcraft: moved to per-instance
-    EntitySelector* livingEntitySelector;
+    LivingEntitySelector livingEntitySelector;
 
 public:
     WitherBoss(Level* level);

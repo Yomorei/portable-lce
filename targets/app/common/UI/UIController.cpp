@@ -649,6 +649,7 @@ int UIController::reloadSkinThreadProc(void* lpParam) {
                                // movies while the skins were being reloaded
         UIController* controller = (UIController*)lpParam;
         // Load new skin
+        controller->m_cachedMovieData.clear();
         controller->loadSkins();
 
         // Reload all scene swf
@@ -1103,9 +1104,9 @@ GDrawTexture* RADLINK UIController::TextureSubstitutionCreateCallback(
 
     if (it != uiController->m_substitutionTextures.end()) {
         app.DebugPrintf("Found substitution texture %s, with %d bytes\n",
-                        texture_name_utf8.c_str(), it->second.size());
+                        texture_name_utf8.c_str(), it->second.data.size());
 
-        BufferedImage image(it->second.data(), it->second.size());
+        BufferedImage image(it->second.data.data(), it->second.data.size());
         if (image.getData() != nullptr) {
             image.preMultiplyAlpha();
             Textures* t = Minecraft::GetInstance()->textures;
@@ -1115,15 +1116,17 @@ GDrawTexture* RADLINK UIController::TextureSubstitutionCreateCallback(
             // 4J Stu - All our flash controls that allow replacing textures use
             // a special 64x64 symbol Force this size here so that our images
             // don't get scaled wildly
-            *width = 64;
-            *height = 64;
+            *width = it->second.logicalSize;
+            *height = it->second.logicalSize;
 
             *destroy_callback_data = (void*)(intptr_t)id;
 
             app.DebugPrintf("Found substitution texture %s (%d) - %dx%d\n",
                             texture_name_utf8.c_str(), id, image.getWidth(),
                             image.getHeight());
-            return ui.getSubstitutionTexture(id);
+            auto* handle = ui.getSubstitutionTexture(id, image.getWidth(), image.getHeight());
+            if (!handle) t->releaseTexture(id);
+            return handle;
         } else {
             return nullptr;
         }
@@ -1152,12 +1155,13 @@ void RADLINK UIController::TextureSubstitutionDestroyCallback(
 
 void UIController::registerSubstitutionTexture(const std::string& textureName,
                                                std::uint8_t* pbData,
-                                               unsigned int dwLength) {
+                                               unsigned int dwLength,
+                                               S32 logicalSize) {
     // Remove it if it already exists
     unregisterSubstitutionTexture(textureName, false);
 
-    m_substitutionTextures[textureName] =
-        std::vector<uint8_t>(pbData, pbData + dwLength);
+    m_substitutionTextures[textureName] = {
+        std::vector<uint8_t>(pbData, pbData + dwLength), logicalSize};
 }
 
 void UIController::unregisterSubstitutionTexture(const std::string& textureName,

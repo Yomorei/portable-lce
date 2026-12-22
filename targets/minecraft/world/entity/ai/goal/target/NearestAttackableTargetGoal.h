@@ -14,13 +14,12 @@ class PathfinderMob;
 // Anonymous class from NearestAttackableTargetGoal
 class SubselectEntitySelector : public EntitySelector {
 private:
-    EntitySelector* m_subselector;
+    const EntitySelector* m_subselector;
     NearestAttackableTargetGoal* m_parent;
 
 public:
     SubselectEntitySelector(NearestAttackableTargetGoal* parent,
-                            EntitySelector* subselector);
-    ~SubselectEntitySelector();
+                            const EntitySelector* subselector);
     bool matches(std::shared_ptr<Entity> entity) const;
 };
 
@@ -50,7 +49,7 @@ public:
                                 const std::type_info& targetType,
                                 int randomInterval, bool mustSee,
                                 bool mustReach = false,
-                                EntitySelector* entitySelector = nullptr);
+                                const EntitySelector* entitySelector = nullptr);
 
     virtual ~NearestAttackableTargetGoal();
 

@@ -1,6 +1,8 @@
 
 #include "UIScene_LoadMenu.h"
 
+#include <fstream>
+
 #include <string.h>
 #include <wchar.h>
 
@@ -29,6 +31,7 @@
 #include "minecraft/server/MinecraftServer.h"
 #include "minecraft/world/level/GameRules/LevelGenerationOptions.h"
 #include "minecraft/world/level/LevelSettings.h"
+#include "minecraft/world/level/storage/ConsoleSaveFileIO/compression.h"
 #include "platform/PlatformTypes.h"
 #include "platform/network/NetTypes.h"
 #include "platform/profile/profile.h"
@@ -48,15 +51,17 @@ int UIScene_LoadMenu::loadSaveDataThumbnailReturned(
     app.DebugPrintf("Received data for a thumbnail\n");
 
     if (pbThumbnail && dwThumbnailBytes) {
+        const S32 iconSize =
+            getSceneResolution() == eSceneResolution_1080 ? 96 : 64;
         registerSubstitutionTexture(m_thumbnailName, pbThumbnail,
-                                    dwThumbnailBytes);
+                                    dwThumbnailBytes, false, iconSize);
 
         m_pbThumbnailData = pbThumbnail;
         m_uiThumbnailSize = dwThumbnailBytes;
         m_bSaveThumbnailReady = true;
     } else {
         app.DebugPrintf("Thumbnail data is nullptr, or has size 0\n");
-        m_bThumbnailGetFailed = true;
+        m_bThumbnailGetFailed = false;
     }
     m_bRetrievingSaveThumbnail = false;
 
@@ -72,6 +77,8 @@ UIScene_LoadMenu::UIScene_LoadMenu(int iPad, void* initData,
     LoadMenuInitData* params = (LoadMenuInitData*)initData;
 
     // m_labelGameName.init(app.GetString(IDS_WORLD_NAME));
+    if (params->saveDetails)
+        m_labelGameName.init(params->saveDetails->UTF8SaveName);
     m_labelSeed.init("");
     m_labelCreatedMode.init(app.GetString(IDS_CREATED_IN_SURVIVAL));
 
@@ -190,7 +197,10 @@ UIScene_LoadMenu::UIScene_LoadMenu(int iPad, void* initData,
             if (imageBytes > 0 && imageData) {
                 char textureName[64];
                 snprintf(textureName, 64, "loadsave");
-                registerSubstitutionTexture(textureName, imageData, imageBytes);
+                const S32 iconSize =
+                    getSceneResolution() == eSceneResolution_1080 ? 96 : 64;
+                registerSubstitutionTexture(textureName, imageData, imageBytes,
+                                            false, iconSize);
                 m_bitmapIcon.setTextureName(textureName);
             }
         }
@@ -226,7 +236,10 @@ UIScene_LoadMenu::UIScene_LoadMenu(int iPad, void* initData,
             if (imageBytes > 0 && imageData) {
                 char imageName[64];
                 snprintf(imageName, 64, "tpack%08x", tp->getId());
-                registerSubstitutionTexture(imageName, imageData, imageBytes);
+                const S32 iconSize =
+                    getSceneResolution() == eSceneResolution_1080 ? 96 : 64;
+                registerSubstitutionTexture(imageName, imageData, imageBytes,
+                                            false, iconSize);
                 m_texturePackList.addPack(i, imageName);
             }
         }
@@ -238,6 +251,18 @@ UIScene_LoadMenu::UIScene_LoadMenu(int iPad, void* initData,
         // 4J-PB - Only Xbox will not have trial DLC patched into the game
     }
 
+    if (params->saveDetails) {
+        m_thumbnailName = "loadsave";
+        auto* saves = PlatformStorage.ReturnSavesInfo();
+        if (saves && m_iSaveGameInfoIndex >= 0 &&
+            static_cast<unsigned int>(m_iSaveGameInfoIndex) < saves->iSaveC) {
+            PlatformStorage.LoadSaveDataThumbnail(
+                &saves->SaveInfoA[m_iSaveGameInfoIndex],
+                [this](std::uint8_t* data, unsigned int size) {
+                    return loadSaveDataThumbnailReturned(data, size);
+                });
+        }
+    }
     if (params) delete params;
     addTimer(GAME_CREATE_ONLINE_TIMER_ID, GAME_CREATE_ONLINE_TIMER_TIME);
 }
@@ -542,6 +567,27 @@ void UIScene_LoadMenu::handlePress(F64 controlId, F64 childId) {
 }
 
 void UIScene_LoadMenu::StartSharedLaunchFlow() {
+
+    if (m_levelGen != nullptr && m_levelGen->isFromDLC()) {
+        std::ifstream rules(
+            app.getFilePath(m_levelGen->getRequiredTexturePackId(),
+                            m_levelGen->getGrfPath(), true),
+            std::ios::binary);
+
+        unsigned char header[3] = {};
+
+        if (!rules.read(reinterpret_cast<char*>(header), sizeof(header)) ||
+            ((header[0] != 0 || header[1] != 0) &&
+             header[2] != Compression::eCompressionType_None &&
+             header[2] != APPROPRIATE_COMPRESSION_TYPE)) {
+            unsigned int options[] = {IDS_CONFIRM_OK};
+            ui.RequestAlertMessage(IDS_TITLE_START_GAME,
+                                   IDS_FAILED_TO_LOADSAVE_TEXT,
+                                   options, 1, m_iPad);
+            return;
+        }
+    }
+
     Minecraft* pMinecraft = Minecraft::GetInstance();
     // Check if we need to upsell the texture pack
     if (m_MoreOptionsParams.dwTexturePack != 0) {

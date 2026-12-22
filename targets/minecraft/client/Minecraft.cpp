@@ -487,6 +487,7 @@ File Minecraft::getWorkingDirectory(const std::string& applicationName) {
     } else {
         Log::info("Could not locate user's home directory. This platform is likely missing an implementation of Minecraft::getWorkingDirectory.\n");
         assert(0);
+        abort();
     }
 }
 

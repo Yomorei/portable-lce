@@ -97,7 +97,9 @@ UIScene_LoadOrJoinMenu::UIScene_LoadOrJoinMenu(int iPad, void* initData,
     m_controlSavesTimer.setVisible(true);
     m_controlJoinTimer.setVisible(true);
 
-    m_bUpdateSaveSize = false;
+    m_labelSaveSize.setLabel("", true, true);
+    m_labelSaveSize.setVisible(false);
+    m_bUpdateSaveSize = true;
 
     m_bAllLoaded = false;
     m_bRetrievingSaveThumbnails = false;
@@ -175,7 +177,7 @@ UIScene_LoadOrJoinMenu::~UIScene_LoadOrJoinMenu() {
 
     if (m_saveDetails) {
         for (int i = 0; i < m_iSaveDetailsCount; ++i) {
-            delete m_saveDetails[i].pbThumbnailData;
+            delete[] m_saveDetails[i].pbThumbnailData;
         }
         delete[] m_saveDetails;
     }
@@ -387,10 +389,10 @@ void UIScene_LoadOrJoinMenu::tick() {
                 if (m_saveDetails != nullptr) {
                     for (unsigned int i = 0; i < m_iSaveDetailsCount; ++i) {
                         if (m_saveDetails[i].pbThumbnailData != nullptr) {
-                            delete m_saveDetails[i].pbThumbnailData;
+                            delete[] m_saveDetails[i].pbThumbnailData;
                         }
                     }
-                    delete m_saveDetails;
+                    delete[] m_saveDetails;
                 }
                 m_saveDetails = new SaveListDetails[m_pSaveDetails->iSaveC];
 
@@ -407,6 +409,7 @@ void UIScene_LoadOrJoinMenu::tick() {
                            MAX_SAVEFILENAME_LENGTH);
                 }
                 m_controlSavesTimer.setVisible(false);
+                m_bUpdateSaveSize = true;
 
                 // set focus on the first button
             }
@@ -439,37 +442,22 @@ void UIScene_LoadOrJoinMenu::tick() {
 
             // check we're not waiting to exit the scene
             if (!m_bExitScene) {
-#if 1 // defined(_WINDOWS64)
-                // convert to utf16
-                std::u16string u16MessageString = string_to_u16string(
-                    m_saveDetails[m_iRequestingThumbnailId].UTF8SaveFilename
-                );
-                const std::uint16_t* u16Message = reinterpret_cast<const uint16_t*>(u16MessageString.c_str());
-#else
-                std::uint32_t srcmax, dstmax;
-                std::uint32_t srclen, dstlen;
-                srcmax = MAX_SAVEFILENAME_LENGTH;
-                dstmax = MAX_SAVEFILENAME_LENGTH;
+                const auto& save = m_saveDetails[m_iRequestingThumbnailId];
 
-                SceCesUcsContext context;
-                sceCesUcsContextInit(&context);
+                if (save.pbThumbnailData && save.dwThumbnailSize) {
+                    const std::string textureName =
+                        "save_thumbnail_" + std::string(save.UTF8SaveFilename);
 
-                sceCesUtf8StrToUtf16Str(
-                    &context,
-                    (std::uint8_t*)m_saveDetails[m_iRequestingThumbnailId]
-                        .UTF8SaveFilename,
-                    srcmax, &srclen, u16Message, dstmax, &dstlen);
-#endif
-                if (m_saveDetails[m_iRequestingThumbnailId].pbThumbnailData) {
-                    registerSubstitutionTexture(
-                        (char*)u16Message,
-                        m_saveDetails[m_iRequestingThumbnailId].pbThumbnailData,
-                        m_saveDetails[m_iRequestingThumbnailId]
-                            .dwThumbnailSize);
+                    const S32 thumbnailSize =
+                        getSceneResolution() == eSceneResolution_1080 ? 96 : 64;
+                    registerSubstitutionTexture(textureName, save.pbThumbnailData,
+                                                save.dwThumbnailSize, false,
+                                                thumbnailSize);
+
+                    m_buttonListSaves.setTextureName(
+                        m_iRequestingThumbnailId + m_iDefaultButtonsC,
+                        textureName);
                 }
-                m_buttonListSaves.setTextureName(
-                    m_iRequestingThumbnailId + m_iDefaultButtonsC,
-                    (char*)u16Message);
 
                 ++m_iRequestingThumbnailId;
                 if (m_iRequestingThumbnailId <
@@ -500,6 +488,19 @@ void UIScene_LoadOrJoinMenu::tick() {
                 // stop retrieving thumbnails, and exit
                 m_bRetrievingSaveThumbnails = false;
             }
+        }
+    }
+
+    if (m_bUpdateSaveSize && m_bSavesDisplayed) {
+        m_bUpdateSaveSize = false;
+        const int index = m_iSaveListIndex - m_iDefaultButtonsC;
+        const auto* saves = PlatformStorage.ReturnSavesInfo();
+        const bool selected = saves && index >= 0 &&
+            static_cast<unsigned int>(index) < saves->iSaveC;
+        m_labelSaveSize.setVisible(selected);
+        if (selected) {
+            const auto bytes = saves->SaveInfoA[index].metaData.dataSize;
+            m_labelSaveSize.setLabel(std::format("{:.2f} MiB", bytes / 1048576.0), true, true);
         }
     }
 
@@ -590,11 +591,9 @@ void UIScene_LoadOrJoinMenu::GetSaveInfo() {
         m_iSaveInfoC = 0;
         m_controlSavesTimer.setVisible(true);
 
+        IPlatformStorage::ESaveGameState eSGIStatus =
+            PlatformStorage.GetSavesInfo(m_iPad, nullptr, (char*)"save");
         m_pSaveDetails = PlatformStorage.ReturnSavesInfo();
-        if (m_pSaveDetails == nullptr) {
-            IPlatformStorage::ESaveGameState eSGIStatus =
-                PlatformStorage.GetSavesInfo(m_iPad, nullptr, (char*)"save");
-        }
 
 #if TO_BE_IMPLEMENTED
         if (eSGIStatus == IPlatformStorage::ESGIStatus_NoSaves) {
@@ -652,8 +651,11 @@ void UIScene_LoadOrJoinMenu::AddDefaultButtons() {
 
             if (imageBytes > 0 && imageData) {
                 char imageName[64];
-                snprintf(imageName, 64, "tpack%08x", tp->getId());
-                registerSubstitutionTexture(imageName, imageData, imageBytes);
+                snprintf(imageName, 64, "template%08x", tp->getId());
+                const S32 iconSize =
+                    getSceneResolution() == eSceneResolution_1080 ? 96 : 64;
+                registerSubstitutionTexture(imageName, imageData, imageBytes,
+                                            false, iconSize);
                 m_buttonListSaves.setTextureName(
                     m_buttonListSaves.getItemCount() - 1, imageName);
             }

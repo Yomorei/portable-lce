@@ -587,7 +587,6 @@ int main(int argc, const char* argv[]) {
         ui.CheckMenuDisplayed();
         // has the game defined profile data been changed (by a profile load)
         if (app.uiGameDefinedDataChangedBitmask != 0) {
-            void* pData;
             for (int i = 0; i < XUSER_MAX_COUNT; i++) {
                 if (app.uiGameDefinedDataChangedBitmask & (1 << i)) {
                     // reset the changed flag
@@ -609,7 +608,9 @@ int main(int argc, const char* argv[]) {
                     // stats - can't assume it'll be done in setlevel - we may
                     // not be in the game
                     pMinecraft->stats[i]->clear();
-                    pMinecraft->stats[i]->parse(pData);
+                    if (void* pData = PlatformProfile.GetGameDefinedProfileData(i)) {
+                        pMinecraft->stats[i]->parse(pData);
+                    }
                 }
             }
 

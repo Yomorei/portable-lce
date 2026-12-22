@@ -51,7 +51,9 @@ public:
     EKeyboardResult RequestKeyboard(const char* Title, const char* Text,
                                     int iPad, unsigned int uiMaxChars,
                                     std::function<int(bool)> callback,
-                                    SDL2Input::EKeyboardMode eMode);
+                                    SDL2Input::EKeyboardMode eMode,
+                                    std::function<void(const std::string&)> onChange = {});
+    void CancelKeyboard();
     bool GetMenuDisplayed(int);
     const char* GetText();
 

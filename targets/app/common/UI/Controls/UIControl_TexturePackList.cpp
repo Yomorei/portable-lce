@@ -90,7 +90,7 @@ void UIControl_TexturePackList::setEnabled(bool enable) {
     IggyDataValue result;
     IggyDataValue value[1];
     value[0].type = IGGY_DATATYPE_boolean;
-    value[0].number = enable;
+    value[0].boolval = enable;
     IggyResult out = IggyPlayerCallMethodRS(m_parentScene->getMovie(), &result,
                                             getIggyValuePath(),
                                             m_funcEnableSelector, 1, value);

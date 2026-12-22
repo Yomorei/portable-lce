@@ -285,7 +285,8 @@ public:
     void registerSubstitutionTexture(const std::string& textureName,
                                      std::uint8_t* pbData,
                                      unsigned int dwLength,
-                                     bool deleteData = false);
+                                     bool deleteData = false,
+                                     S32 logicalSize = 64);
     bool hasRegisteredSubstitutionTexture(const std::string& textureName);
 
     virtual void handleUnlockFullVersion() {}

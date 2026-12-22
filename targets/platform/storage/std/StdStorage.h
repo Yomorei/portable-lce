@@ -171,10 +171,7 @@ public:
     bool m_bHasSaveDetails;
     SAVE_DETAILS* m_pSaveDetails = nullptr;
 
-    uint8_t* m_pbThumbnailData = nullptr;
-    unsigned int m_uiThumbnailSize = 0;
-    uint8_t* m_pbImageData = nullptr;
-    unsigned int m_uiImageSize = 0;
+    std::vector<std::uint8_t> m_thumbnailData;
 
     // DLC-specific
     struct DriveMapping
@@ -189,14 +186,16 @@ public:
     };
 
     std::function<int(int, int)> m_pInstalledDLCFunc;
-    int m_iHasNewInstalledDLCs;
+    int m_iHasNewInstalledDLCs = 0;
+    int m_iInstalledDLCPad = 0;
     std::vector<XCONTENT_DATA> m_vInstalledDLCs;
-    uint32_t m_iHasNewMountedDLCs;
+    uint32_t m_iHasNewMountedDLCs = 0;
+    int m_iMountedDLCPad = 0;
     std::function<int(int, uint32_t, uint32_t)> m_pMountedDLCFunc;
     std::string m_szMountPath;
     uint32_t m_uiCurrentMappedDLC;
     uint32_t m_dwLicenseMask;
-    char m_szPackageRoot[40];
+    char m_szPackageRoot[40] = "DLCDrive";
     std::vector<DriveMapping> m_vDLCDriveMappings;
     char m_szDLCProductCode[16];
     char m_szProductUpgradeKey[60];

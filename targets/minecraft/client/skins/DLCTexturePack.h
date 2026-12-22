@@ -31,15 +31,9 @@ public:
 
     std::string getResource(const std::string& name) override;
     DLCPack* getDLCPack() override;
-    std::string getDesc1() override {
-        return m_stringTable->getString("IDS_TP_DESCRIPTION");
-    }
-    std::string getName() override {
-        return m_stringTable->getString("IDS_DISPLAY_NAME");
-    }
-    std::string getWorldName() override {
-        return m_stringTable->getString("IDS_WORLD_NAME");
-    }
+    std::string getDesc1() override;
+    std::string getName() override;
+    std::string getWorldName() override;
 
     // Added for sound banks with MashUp packs
 protected:

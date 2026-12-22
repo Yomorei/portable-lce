@@ -1,5 +1,6 @@
 #pragma once
 #include <string>
+#include <vector>
 
 #include "AbstractTexturePack.h"
 #include "java/InputOutputStream/InputStream.h"
@@ -7,6 +8,9 @@
 #include "strings.h"
 
 class DefaultTexturePack : public AbstractTexturePack {
+private:
+    std::vector<std::uint8_t> m_iconBytes;
+
 public:
     DefaultTexturePack();
     DLCPack* getDLCPack() { return nullptr; }

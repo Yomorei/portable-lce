@@ -189,7 +189,10 @@ UIScene_CreateWorldMenu::UIScene_CreateWorldMenu(int iPad, void* initData,
             if (imageBytes > 0 && imageData) {
                 char imageName[64];
                 snprintf(imageName, 64, "tpack%08x", tp->getId());
-                registerSubstitutionTexture(imageName, imageData, imageBytes);
+                const S32 iconSize =
+                    getSceneResolution() == eSceneResolution_1080 ? 96 : 64;
+                registerSubstitutionTexture(imageName, imageData, imageBytes,
+                                            false, iconSize);
                 m_texturePackList.addPack(i, imageName);
                 app.DebugPrintf("Adding texture pack %s at %d\n", imageName, i);
             }
@@ -345,18 +348,14 @@ void UIScene_CreateWorldMenu::handlePress(F64 controlId, F64 childId) {
     switch ((int)controlId) {
         case eControl_EditWorldName: {
             m_bIgnoreInput = true;
-            PlatformInput.RequestKeyboard(
-                app.GetString(IDS_CREATE_NEW_WORLD), m_editWorldName.getLabel(),
-                0, 25,
+            m_editWorldName.requestKeyboard(
+                app.GetString(IDS_CREATE_NEW_WORLD), 0, 25,
                 [this](bool bRes) -> int {
                     m_bIgnoreInput = false;
                     // 4J HEG - No reason to set value if keyboard was cancelled
                     if (bRes) {
-                        std::string str = PlatformInput.GetText();
-                        if (!str.empty()) {
-                            m_editWorldName.setLabel(str);
-                            m_worldName = std::move(str);
-                        }
+                        m_worldName = PlatformInput.GetText();
+                        m_editWorldName.setLabel(m_worldName);
                         m_buttonCreateWorld.setEnable(!m_worldName.empty());
                     }
                     return 0;

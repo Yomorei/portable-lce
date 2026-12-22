@@ -234,6 +234,8 @@ static struct {
 
     // canned quad indices
     GLuint quad_ib;
+    GLuint stream_vbo;
+    GLuint stream_ibo;
 
     // texture formats
     const TextureFormatDesc* tex_formats;
@@ -481,11 +483,35 @@ static void RADLINK gdraw_UpdateTextureRect(GDrawTexture* tex, void* unique_id,
                                             S32 h, U8* data,
                                             gdraw_texture_format format) {
     glBindTexture(GL_TEXTURE_2D, ((GDrawHandle*)tex)->handle.tex.gl);
+    if (!data || w <= 0 || h <= 0) return;
+
+    const S32 bpp = format == GDRAW_TEXTURE_FORMAT_font ? 1 : 4;
+    const GLenum gl_format = format == GDRAW_TEXTURE_FORMAT_font
+                                  ? GL_ALPHA : GL_RGBA;
+
+    if (!stride) stride = w * bpp;
+    if (stride < w * bpp) return;
+
+    GLint old_alignment, old_row_length;
+    glGetIntegerv(GL_UNPACK_ALIGNMENT, &old_alignment);
+    glGetIntegerv(GL_UNPACK_ROW_LENGTH, &old_row_length);
     glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
-    // @TODO: use 'stride'
-    glTexSubImage2D(GL_TEXTURE_2D, 0, x, y, w, h,
-                    (format == GDRAW_TEXTURE_FORMAT_font) ? GL_ALPHA : GL_RGBA,
-                    GL_UNSIGNED_BYTE, data);
+
+    if (stride % bpp == 0) {
+        glPixelStorei(GL_UNPACK_ROW_LENGTH, stride / bpp);
+        glTexSubImage2D(GL_TEXTURE_2D, 0, x, y, w, h, gl_format,
+                        GL_UNSIGNED_BYTE, data);
+    } else {
+        glPixelStorei(GL_UNPACK_ROW_LENGTH, 0);
+
+        for (S32 row = 0; row < h; ++row)
+            glTexSubImage2D(GL_TEXTURE_2D, 0, x, y + row, w, 1,
+                            gl_format, GL_UNSIGNED_BYTE,
+                            data + (size_t)row * stride);
+    }
+
+    glPixelStorei(GL_UNPACK_ROW_LENGTH, old_row_length);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, old_alignment);
     opengl_check();
 }
 
@@ -988,6 +1014,7 @@ static void clear_renderstate(void) {
 
     glColorMask(1, 1, 1, 1);
     glDepthMask(GL_TRUE);
+    glStencilMask(255);
 
     glDisable(GL_CULL_FACE);
     glDisable(GL_BLEND);
@@ -1072,6 +1099,9 @@ static void RADLINK gdraw_RenderTileBegin(S32 x0, S32 y0, S32 x1, S32 y1,
     set_common_renderstate();
 
     glBindFramebuffer(GL_FRAMEBUFFER, gdraw->main_framebuffer);
+    glClearDepth(1);
+    glClearStencil(0);
+    glClear(GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
     opengl_check();
 }
 
@@ -1780,52 +1810,74 @@ static void tag_resources(void* r1, void* r2, void* r3) {
 
 static int vformat_stride[] = {2, 4, 4, 5};
 
+static void upload_stream_vertices(const void* data, size_t bytes) {
+    if (!gdraw->stream_vbo) glGenBuffers(1, &gdraw->stream_vbo);
+    glBindBuffer(GL_ARRAY_BUFFER, gdraw->stream_vbo);
+    glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)bytes, data, GL_STREAM_DRAW);
+}
+
 static void RADLINK gdraw_DrawIndexedTriangles(GDrawRenderState* r,
                                                GDrawPrimitive* p,
                                                GDrawVertexBuffer* buf,
                                                GDrawStats* gstats) {
+    if (!p || p->vertex_format < 0 ||
+        p->vertex_format >= GDRAW_vformat__count || p->num_vertices <= 0)
+        return;
+
     GDrawHandle* vb = (GDrawHandle*)buf;
+    if (!vb && !p->vertices) return;
+
+    if (!set_render_state(r, p->vertex_format, NULL, p, gstats)) return;
+    clear_renderstate_platform_specific();
+
+    const size_t stride =
+        (size_t)vformat_stride[p->vertex_format] * sizeof(F32);
+
     if (vb) {
         glBindBuffer(GL_ARRAY_BUFFER, vb->handle.vbuf.base);
         glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, vb->handle.vbuf.indices);
     } else {
-        glBindBuffer(GL_ARRAY_BUFFER, 0);
-        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
+        upload_stream_vertices(p->vertices, (size_t)p->num_vertices * stride);
+
+        if (p->indices) {
+            if (!gdraw->stream_ibo) glGenBuffers(1, &gdraw->stream_ibo);
+
+            glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, gdraw->stream_ibo);
+            glBufferData(GL_ELEMENT_ARRAY_BUFFER,
+                         (GLsizeiptr)((size_t)p->num_indices * sizeof(U16)),
+                         p->indices, GL_STREAM_DRAW);
+        } else {
+            glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, gdraw->quad_ib);
+        }
     }
 
-    if (!set_render_state(r, p->vertex_format, NULL, p, gstats)) return;
     gstats->nonzero_flags |= GDRAW_STATS_batches;
     gstats->num_batches += 1;
     gstats->drawn_indices += p->num_indices;
     gstats->drawn_vertices += p->num_vertices;
 
-    if (vb || p->indices) {  // regular path
-        set_vertex_format(p->vertex_format, p->vertices);
+    if (vb || p->indices) {
+        set_vertex_format(p->vertex_format, vb ? p->vertices : NULL);
         glDrawElements(GL_TRIANGLES, p->num_indices, GL_UNSIGNED_SHORT,
-                       p->indices);
-    } else {  // dynamic quads
-        S32 pos = 0;
-        U32 stride =
-            vformat_stride[p->vertex_format];  // in units of sizeof(F32)
-        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, gdraw->quad_ib);
+                       vb ? p->indices : NULL);
+    } else {
         assert(p->num_vertices % 4 == 0);
 
-        while (pos < p->num_vertices) {
-            S32 vert_count = RR_MIN(p->num_vertices - pos, QUAD_IB_COUNT * 4);
-            set_vertex_format(p->vertex_format, p->vertices + pos * stride);
-            glDrawElements(GL_TRIANGLES, (vert_count >> 2) * 6,
+        for (S32 pos = 0; pos < p->num_vertices;) {
+            S32 count = RR_MIN(p->num_vertices - pos, QUAD_IB_COUNT * 4);
+
+            set_vertex_format(p->vertex_format,
+                              (F32*)((size_t)pos * stride));
+
+            glDrawElements(GL_TRIANGLES, (count >> 2) * 6,
                            GL_UNSIGNED_SHORT, NULL);
-            pos += vert_count;
+            pos += count;
         }
-
-        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
     }
+
     reset_vertex_format(p->vertex_format);
-
-    if (vb) {
-        glBindBuffer(GL_ARRAY_BUFFER, 0);
-        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
-    }
+    glBindBuffer(GL_ARRAY_BUFFER, 0);
+    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
 
     OPENGL_CHECK_SITE("gdraw_DrawIndexedTriangles:final");
     tag_resources(vb, r->tex[0], r->tex[1]);
@@ -1869,12 +1921,14 @@ static void do_screen_quad(gswf_recti* s, F32* tc, const int* vvars,
     set_world_projection(vvars, world);
     OPENGL_CHECK_SITE("do_screen_quad:after_projection");
 
-    set_vertex_format(GDRAW_vformat_v2tc2, vert[0]);
-    glBindBuffer(GL_ARRAY_BUFFER, 0);
+    clear_renderstate_platform_specific();
+    upload_stream_vertices(vert, sizeof(vert));
     glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
+    set_vertex_format(GDRAW_vformat_v2tc2, NULL);
     OPENGL_CHECK_SITE("do_screen_quad:before_draw");
     glDrawArrays(GL_TRIANGLE_FAN, 0, 4);
     reset_vertex_format(GDRAW_vformat_v2tc2);
+    glBindBuffer(GL_ARRAY_BUFFER, 0);
     OPENGL_CHECK_SITE("do_screen_quad:after_draw");
 
     gstats->nonzero_flags |= GDRAW_STATS_batches;
@@ -2688,6 +2742,8 @@ void gdraw_GLx_(DestroyContext)(void) {
         if (gdraw->aa_tex) glDeleteTextures(1, &gdraw->aa_tex);
 
         if (gdraw->quad_ib) glDeleteBuffers(1, &gdraw->quad_ib);
+        if (gdraw->stream_vbo) glDeleteBuffers(1, &gdraw->stream_vbo);
+        if (gdraw->stream_ibo) glDeleteBuffers(1, &gdraw->stream_ibo);
     }
 
     opengl_check();
