@@ -1,5 +1,6 @@
 #include <limits.h>
 #include <string.h>
+#include <sys/types.h>
 
 #include "lzx.h"
 #include "system.h"
