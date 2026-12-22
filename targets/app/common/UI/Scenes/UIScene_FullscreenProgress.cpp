@@ -362,9 +362,7 @@ void UIScene_FullscreenProgress::updateTip(bool initialise) {
     m_labelTip.setLabel(text, true, true);
 }
 
-void UIScene_FullscreenProgress::handleReload() {
-    updateTip(true);
-}
+void UIScene_FullscreenProgress::handleReload() { updateTip(true); }
 
 void UIScene_FullscreenProgress::handleTimerComplete(int id) {
     switch (id) {

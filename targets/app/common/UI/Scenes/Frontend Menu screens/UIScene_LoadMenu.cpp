@@ -1,10 +1,10 @@
 
 #include "UIScene_LoadMenu.h"
 
-#include <fstream>
-
 #include <string.h>
 #include <wchar.h>
+
+#include <fstream>
 
 #include "app/common/Audio/SoundTypes.h"
 #include "app/common/DLC/DLCManager.h"
@@ -567,7 +567,6 @@ void UIScene_LoadMenu::handlePress(F64 controlId, F64 childId) {
 }
 
 void UIScene_LoadMenu::StartSharedLaunchFlow() {
-
     if (m_levelGen != nullptr && m_levelGen->isFromDLC()) {
         std::ifstream rules(
             app.getFilePath(m_levelGen->getRequiredTexturePackId(),
@@ -582,8 +581,8 @@ void UIScene_LoadMenu::StartSharedLaunchFlow() {
              header[2] != APPROPRIATE_COMPRESSION_TYPE)) {
             unsigned int options[] = {IDS_CONFIRM_OK};
             ui.RequestAlertMessage(IDS_TITLE_START_GAME,
-                                   IDS_FAILED_TO_LOADSAVE_TEXT,
-                                   options, 1, m_iPad);
+                                   IDS_FAILED_TO_LOADSAVE_TEXT, options, 1,
+                                   m_iPad);
             return;
         }
     }
@@ -676,8 +675,8 @@ void UIScene_LoadMenu::StartSharedLaunchFlow() {
             {
                 // upsell
 
-#if 1 // defined(_WINDOWS64)
-                // trial pack warning
+#if 1  // defined(_WINDOWS64)
+       // trial pack warning
                 unsigned int uiIDA[1];
                 uiIDA[0] = IDS_CONFIRM_OK;
                 ui.RequestAlertMessage(IDS_WARNING_DLC_TRIALTEXTUREPACK_TITLE,

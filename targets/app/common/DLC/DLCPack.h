@@ -33,6 +33,7 @@ private:
     std::uint32_t m_packVersion;
 
     std::vector<std::unique_ptr<std::uint8_t[]>> m_data;
+
 public:
     DLCPack(const std::string& name, std::uint32_t dwLicenseMask);
     ~DLCPack();

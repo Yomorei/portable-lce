@@ -172,11 +172,11 @@ std::string TextureManager::getTextureNameFromPath(
 bool TextureManager::isAnimation(const std::string& filename,
                                  TexturePack* texturePack) {
     const auto separator = filename.find_last_of('/');
-    const std::string path = separator == std::string::npos
-                                 ? ""
-                                 : filename.substr(0, separator + 1);
-    return !texturePack->getAnimationString(
-                           getTextureNameFromPath(filename), path, false)
+    const std::string path =
+        separator == std::string::npos ? "" : filename.substr(0, separator + 1);
+    return !texturePack
+                ->getAnimationString(getTextureNameFromPath(filename), path,
+                                     false)
                 .empty();
 }
 

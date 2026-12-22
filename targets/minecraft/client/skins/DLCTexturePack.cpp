@@ -136,9 +136,7 @@ void DLCTexturePack::loadName() {
     m_wsWorldName = getWorldName();
 }
 
-void DLCTexturePack::loadDescription() {
-    desc1 = getDesc1();
-}
+void DLCTexturePack::loadDescription() { desc1 = getDesc1(); }
 
 std::string DLCTexturePack::getResource(const std::string& name) {
     // 4J Stu - We should never call this function
@@ -310,14 +308,13 @@ int DLCTexturePack::onPackMounted(int iPad, std::uint32_t dwErr,
         std::string dataFilePath =
             texturePack->m_dlcInfoPack->getFullDataPath();
         if (!dataFilePath.empty()) {
-            const std::string resolvedDataPath =
-                getFilePath(texturePack->m_dlcInfoPack->GetPackID(),
-                            dataFilePath);
+            const std::string resolvedDataPath = getFilePath(
+                texturePack->m_dlcInfoPack->GetPackID(), dataFilePath);
             Log::info("Loading texture pack data: %s\n",
                       resolvedDataPath.c_str());
-            if (!gameServices().dlcReadDataFile(
-                    dwFilesProcessed, resolvedDataPath,
-                    texturePack->m_dlcDataPack)) {
+            if (!gameServices().dlcReadDataFile(dwFilesProcessed,
+                                                resolvedDataPath,
+                                                texturePack->m_dlcDataPack)) {
                 delete texturePack->m_dlcDataPack;
                 texturePack->m_dlcDataPack = nullptr;
             }
@@ -390,7 +387,6 @@ int DLCTexturePack::onPackMounted(int iPad, std::uint32_t dwErr,
                         }
                     }
                 }
-
             }
             texturePack->loadColourTable();
         }

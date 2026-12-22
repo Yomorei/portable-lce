@@ -1,7 +1,8 @@
 #include "StubPlatformGame.h"
 
-#include <algorithm>
 #include <GL/glew.h>
+
+#include <algorithm>
 
 #define STB_IMAGE_WRITE_IMPLEMENTATION
 #include "stb_image_write.h"
@@ -18,8 +19,8 @@ void StubPlatformGame::CaptureSaveThumbnail() {
 
     std::vector<std::uint8_t> pixels(static_cast<size_t>(side) * side * 4);
     PlatformRenderer.ReadPixels(viewport[0] + (viewport[2] - side) / 2,
-                                viewport[1] + (viewport[3] - side) / 2,
-                                side, side, pixels.data());
+                                viewport[1] + (viewport[3] - side) / 2, side,
+                                side, pixels.data());
 
     constexpr int size = 64;
     std::vector<std::uint8_t> rgb(size * size * 3);
@@ -29,7 +30,8 @@ void StubPlatformGame::CaptureSaveThumbnail() {
         for (int x = 0; x < size; ++x) {
             const int sx = x * side / size;
             const size_t src = (static_cast<size_t>(sy) * side + sx) * 4;
-            std::copy_n(pixels.data() + src, 3, rgb.data() + (y * size + x) * 3);
+            std::copy_n(pixels.data() + src, 3,
+                        rgb.data() + (y * size + x) * 3);
         }
     }
 
@@ -39,14 +41,16 @@ void StubPlatformGame::CaptureSaveThumbnail() {
                 auto& out = *static_cast<std::vector<std::uint8_t>*>(context);
                 const auto* begin = static_cast<const std::uint8_t*>(data);
                 out.insert(out.end(), begin, begin + bytes);
-            }, &png, size, size, 3, rgb.data(), size * 3))
+            },
+            &png, size, size, 3, rgb.data(), size * 3))
         return;
 
     std::lock_guard<std::mutex> lock(thumbnailMutex);
     thumbnail.swap(png);
 }
 
-void StubPlatformGame::GetSaveThumbnail(std::uint8_t** data, unsigned int* size) {
+void StubPlatformGame::GetSaveThumbnail(std::uint8_t** data,
+                                        unsigned int* size) {
     thread_local std::vector<std::uint8_t> snapshot;
     {
         std::lock_guard<std::mutex> lock(thumbnailMutex);

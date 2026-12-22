@@ -1,8 +1,9 @@
 #include "StdStorage.h"
 
+#include <zlib.h>
+
 #include <algorithm>
 #include <cassert>
-#include <zlib.h>
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -54,8 +55,7 @@ void StdStorage::SetSaveTitle(const char* pwchDefaultSaveName) {
             sizeof(m_szSaveUniqueName) - 1);
     m_szSaveUniqueName[sizeof(m_szSaveUniqueName) - 1] = '\0';
 
-    snprintf(m_szSaveTitle, sizeof(m_szSaveTitle), "%s",
-             pwchDefaultSaveName);
+    snprintf(m_szSaveTitle, sizeof(m_szSaveTitle), "%s", pwchDefaultSaveName);
 }
 
 bool StdStorage::GetSaveUniqueNumber(int* piVal) {
@@ -86,8 +86,7 @@ bool StdStorage::GetSaveUniqueFilename(char* pszName) {
 }
 
 void StdStorage::SetSaveUniqueFilename(char* szFilename) {
-    snprintf(m_szSaveUniqueName, sizeof(m_szSaveUniqueName), "%s",
-             szFilename);
+    snprintf(m_szSaveUniqueName, sizeof(m_szSaveUniqueName), "%s", szFilename);
 }
 
 bool StdStorage::GetSaveDisabled(void) { return m_bIsSafeDisabled; }
@@ -130,7 +129,8 @@ void StdStorage::SetSaveImages(std::uint8_t* pbThumbnail,
 
     auto appendU32 = [this](std::uint32_t value) {
         for (int shift = 24; shift >= 0; shift -= 8)
-            m_thumbnailData.push_back(static_cast<std::uint8_t>(value >> shift));
+            m_thumbnailData.push_back(
+                static_cast<std::uint8_t>(value >> shift));
     };
 
     if (pbTextData && textDataBytes) {
@@ -157,7 +157,8 @@ void StdStorage::SetSaveImages(std::uint8_t* pbThumbnail,
         }
     }
 
-    m_thumbnailData.insert(m_thumbnailData.end(), iend, pbThumbnail + thumbnailBytes);
+    m_thumbnailData.insert(m_thumbnailData.end(), iend,
+                           pbThumbnail + thumbnailBytes);
 }
 
 static bool writeSaveFile(const std::filesystem::path& path,
@@ -391,8 +392,9 @@ StdStorage::ESaveGameState StdStorage::LoadSaveDataThumbnail(
     }
 
     if (callback) {
-        callback(pSaveInfo->thumbnailData,
-                 pSaveInfo->thumbnailData ? pSaveInfo->metaData.thumbnailSize : 0);
+        callback(
+            pSaveInfo->thumbnailData,
+            pSaveInfo->thumbnailData ? pSaveInfo->metaData.thumbnailSize : 0);
     }
     return StdStorage::ESaveGame_GetSaveThumbnail;
 }
@@ -490,7 +492,8 @@ void StdStorage::Tick(void) {
         m_iHasNewInstalledDLCs = false;
         auto callback = std::move(m_pInstalledDLCFunc);
         if (callback)
-            callback(static_cast<int>(m_vInstalledDLCs.size()), m_iInstalledDLCPad);
+            callback(static_cast<int>(m_vInstalledDLCs.size()),
+                     m_iInstalledDLCPad);
     }
     if (m_iHasNewMountedDLCs) {
         m_iHasNewMountedDLCs = false;
@@ -552,8 +555,7 @@ std::uint32_t StdStorage::MountInstalledDLC(
     int iPad, std::uint32_t dwDLC,
     std::function<int(int, std::uint32_t, std::uint32_t)> callback,
     const char* szMountDrive) {
-    if (m_iHasNewMountedDLCs || dwDLC >= m_vInstalledDLCs.size())
-        return 1;
+    if (m_iHasNewMountedDLCs || dwDLC >= m_vInstalledDLCs.size()) return 1;
 
     UnmountInstalledDLC(szMountDrive);
     m_pMountedDLCFunc = std::move(callback);
@@ -588,7 +590,8 @@ void StdStorage::GetMountedDLCFileList(const char* szMountDrive,
 
     for (const auto& entry : std::filesystem::directory_iterator(dlcDir)) {
         const auto extension = entry.path().extension();
-        if (entry.is_regular_file() && (extension == ".pck" || extension == ".PCK"))
+        if (entry.is_regular_file() &&
+            (extension == ".pck" || extension == ".PCK"))
             fileList.push_back(entry.path().string());
     }
 }

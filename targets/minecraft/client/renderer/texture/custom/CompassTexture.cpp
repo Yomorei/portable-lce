@@ -88,8 +88,9 @@ void CompassTexture::updateFromPosition(Level* level, double x, double z,
 
     // 4J Stu - We share data with another texture
     const int frameCount = static_cast<int>(data->frames->size());
-    int newFrame = static_cast<int>(((rot / (std::numbers::pi * 2)) + 1.0) * frameCount) %
-                   frameCount;
+    int newFrame =
+        static_cast<int>(((rot / (std::numbers::pi * 2)) + 1.0) * frameCount) %
+        frameCount;
     if (newFrame < 0) newFrame += frameCount;
     if (newFrame != frame) {
         frame = newFrame;

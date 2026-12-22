@@ -1124,7 +1124,8 @@ GDrawTexture* RADLINK UIController::TextureSubstitutionCreateCallback(
             app.DebugPrintf("Found substitution texture %s (%d) - %dx%d\n",
                             texture_name_utf8.c_str(), id, image.getWidth(),
                             image.getHeight());
-            auto* handle = ui.getSubstitutionTexture(id, image.getWidth(), image.getHeight());
+            auto* handle = ui.getSubstitutionTexture(id, image.getWidth(),
+                                                     image.getHeight());
             if (!handle) t->releaseTexture(id);
             return handle;
         } else {

@@ -174,10 +174,9 @@ public:
     std::vector<std::uint8_t> m_thumbnailData;
 
     // DLC-specific
-    struct DriveMapping
-    {
-        DriveMapping(std::string szDirectoryPath, std::string szMountPath) : m_szDirectoryPath(szDirectoryPath), m_szMountPath(szMountPath)
-        {
+    struct DriveMapping {
+        DriveMapping(std::string szDirectoryPath, std::string szMountPath)
+            : m_szDirectoryPath(szDirectoryPath), m_szMountPath(szMountPath) {
             ;
         }
 

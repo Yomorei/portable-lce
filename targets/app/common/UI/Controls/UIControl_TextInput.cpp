@@ -17,9 +17,10 @@ UIControl_TextInput::~UIControl_TextInput() {
     if (m_keyboardEditing) PlatformInput.CancelKeyboard();
 }
 
-void UIControl_TextInput::requestKeyboard(
-    const char* title, int pad, unsigned int maxChars,
-    std::function<int(bool)> callback, IPlatformInput::EKeyboardMode mode) {
+void UIControl_TextInput::requestKeyboard(const char* title, int pad,
+                                          unsigned int maxChars,
+                                          std::function<int(bool)> callback,
+                                          IPlatformInput::EKeyboardMode mode) {
     if (m_keyboardEditing) return;
     const UIString original = m_label;
     const auto result = PlatformInput.RequestKeyboard(
@@ -28,8 +29,8 @@ void UIControl_TextInput::requestKeyboard(
             m_keyboardEditing = false;
             if (!accepted) setLabel(original);
             return callback(accepted);
-        }, mode,
-        [this](const std::string& text) { setLabel(text); });
+        },
+        mode, [this](const std::string& text) { setLabel(text); });
     m_keyboardEditing = result == EKeyboardResult::Pending;
     if (!m_keyboardEditing) callback(false);
 }

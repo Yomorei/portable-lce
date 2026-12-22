@@ -274,7 +274,7 @@ void UIScene::loadMovie() {
                                            // skins were being reloaded
     std::string moviePath = getMoviePath();
 
-#if 0 // defined(_WINDOWS64)
+#if 0  // defined(_WINDOWS64)
     if (ui.getScreenHeight() == 720) {
         moviePath.append("720.swf");
         m_loadedResolution = eSceneResolution_720;
@@ -1091,8 +1091,7 @@ void UIScene::externalCallback(IggyExternalFunctionCallUTF16* call) {
 void UIScene::registerSubstitutionTexture(const std::string& textureName,
                                           std::uint8_t* pbData,
                                           unsigned int dwLength,
-                                          bool deleteData,
-                                          S32 logicalSize) {
+                                          bool deleteData, S32 logicalSize) {
     m_registeredTextures[textureName] = deleteData;
     ui.registerSubstitutionTexture(textureName, pbData, dwLength, logicalSize);
 }

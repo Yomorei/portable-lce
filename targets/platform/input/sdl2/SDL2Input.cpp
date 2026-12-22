@@ -77,27 +77,27 @@ static std::mutex s_keyboardEventsMutex;
 static std::vector<SDL_Event> s_keyboardEvents;
 
 static void UpdateCursor() {
-    const int visible = s_menuDisplayed[0] && !s_controllerInput
-                            ? SDL_ENABLE : SDL_DISABLE;
+    const int visible =
+        s_menuDisplayed[0] && !s_controllerInput ? SDL_ENABLE : SDL_DISABLE;
     if (SDL_ShowCursor(SDL_QUERY) != visible) SDL_ShowCursor(visible);
 }
 
 // We set all the watched keys
 // I don't know if I'll need to change this if we add chat support soon.
 static const int s_watchedKeys[] = {
-    SDL_SCANCODE_W,      SDL_SCANCODE_A,      SDL_SCANCODE_S,
-    SDL_SCANCODE_D,      SDL_SCANCODE_SPACE,  SDL_SCANCODE_LSHIFT,
-    SDL_SCANCODE_RSHIFT, SDL_SCANCODE_E,      SDL_SCANCODE_Q,
-    SDL_SCANCODE_F,      SDL_SCANCODE_C,      SDL_SCANCODE_ESCAPE,
-    SDL_SCANCODE_RETURN, SDL_SCANCODE_KP_ENTER, SDL_SCANCODE_F3,     SDL_SCANCODE_F5,
-    SDL_SCANCODE_UP,     SDL_SCANCODE_DOWN,   SDL_SCANCODE_LEFT,
-    SDL_SCANCODE_RIGHT,  SDL_SCANCODE_PAGEUP, SDL_SCANCODE_PAGEDOWN,
-    SDL_SCANCODE_TAB,    SDL_SCANCODE_LCTRL,  SDL_SCANCODE_RCTRL,
-    SDL_SCANCODE_1,      SDL_SCANCODE_2,      SDL_SCANCODE_3,
-    SDL_SCANCODE_4,      SDL_SCANCODE_5,      SDL_SCANCODE_6,
-    SDL_SCANCODE_7,      SDL_SCANCODE_8,      SDL_SCANCODE_9,
-    SDL_SCANCODE_Z,      SDL_SCANCODE_X,      SDL_SCANCODE_C,
-    SDL_SCANCODE_V};
+    SDL_SCANCODE_W,        SDL_SCANCODE_A,        SDL_SCANCODE_S,
+    SDL_SCANCODE_D,        SDL_SCANCODE_SPACE,    SDL_SCANCODE_LSHIFT,
+    SDL_SCANCODE_RSHIFT,   SDL_SCANCODE_E,        SDL_SCANCODE_Q,
+    SDL_SCANCODE_F,        SDL_SCANCODE_C,        SDL_SCANCODE_ESCAPE,
+    SDL_SCANCODE_RETURN,   SDL_SCANCODE_KP_ENTER, SDL_SCANCODE_F3,
+    SDL_SCANCODE_F5,       SDL_SCANCODE_UP,       SDL_SCANCODE_DOWN,
+    SDL_SCANCODE_LEFT,     SDL_SCANCODE_RIGHT,    SDL_SCANCODE_PAGEUP,
+    SDL_SCANCODE_PAGEDOWN, SDL_SCANCODE_TAB,      SDL_SCANCODE_LCTRL,
+    SDL_SCANCODE_RCTRL,    SDL_SCANCODE_1,        SDL_SCANCODE_2,
+    SDL_SCANCODE_3,        SDL_SCANCODE_4,        SDL_SCANCODE_5,
+    SDL_SCANCODE_6,        SDL_SCANCODE_7,        SDL_SCANCODE_8,
+    SDL_SCANCODE_9,        SDL_SCANCODE_Z,        SDL_SCANCODE_X,
+    SDL_SCANCODE_C,        SDL_SCANCODE_V};
 static const int s_watchedKeyCount =
     (int)(sizeof(s_watchedKeys) / sizeof(s_watchedKeys[0]));
 
@@ -194,8 +194,8 @@ static bool DPressed(int ca, int direction) {
            !(s_axisPrev[ca] && axisPrev[ca] * direction > 0.0f);
 }
 static bool DReleased(int ca, int direction) {
-    return !DDown(ca, direction) &&
-           s_axisPrev[ca] && axisPrev[ca] * direction > 0.0f;
+    return !DDown(ca, direction) && s_axisPrev[ca] &&
+           axisPrev[ca] * direction > 0.0f;
 }
 
 // get directly into SDL events before the game queue can steal them.
@@ -241,7 +241,8 @@ static int SDLCALL EventWatcher(void*, SDL_Event* e) {
         } else if (e->type == SDL_CONTROLLERAXISMOTION &&
                    e->caxis.which == id && abs(e->caxis.value) > deadZone) {
             s_controllerInput = true;
-        } else if (e->type == SDL_CONTROLLERBUTTONDOWN && e->cbutton.which == id) {
+        } else if (e->type == SDL_CONTROLLERBUTTONDOWN &&
+                   e->cbutton.which == id) {
             s_controllerInput = true;
             if (e->cbutton.button == SDL_CONTROLLER_BUTTON_LEFTSHOULDER) {
                 s_scrollTicksForGetValue++;
@@ -377,7 +378,8 @@ void SDL2Input::Tick() {
         for (int i = 0; i < s_watchedBtnsCount; ++i) {
             int cb = s_watchedBtns[i];
             if (cb >= 0 && cb < BTN_COUNT) {
-                const bool down = SDL_GameControllerGetButton(controller, s_watchedBtns[i]) != 0;
+                const bool down = SDL_GameControllerGetButton(
+                                      controller, s_watchedBtns[i]) != 0;
                 if (!down) s_btnsConsumed[cb] = false;
                 s_btnsCurrent[cb] = down && !s_btnsConsumed[cb];
             }
@@ -419,16 +421,20 @@ void SDL2Input::Tick() {
             if (s_keyboardSelected) s_textInputBuf.clear();
             s_keyboardSelected = false;
             const char* text = event.text.text;
-            const size_t remaining = s_textInputBuf.size() < s_keyboardMaxBytes
-                ? s_keyboardMaxBytes - s_textInputBuf.size() : 0;
+            const size_t remaining =
+                s_textInputBuf.size() < s_keyboardMaxBytes
+                    ? s_keyboardMaxBytes - s_textInputBuf.size()
+                    : 0;
             size_t bytes = std::min(strlen(text), remaining);
             while (bytes > 0 && (text[bytes] & 0xc0) == 0x80) --bytes;
             s_textInputBuf.append(text, bytes);
         } else if (event.type == SDL_KEYDOWN) {
             const SDL_Keycode key = event.key.keysym.sym;
             if (key == SDLK_BACKSPACE) {
-                if (s_keyboardSelected) s_textInputBuf.clear();
-                else utf8_pop_back(s_textInputBuf);
+                if (s_keyboardSelected)
+                    s_textInputBuf.clear();
+                else
+                    utf8_pop_back(s_textInputBuf);
                 s_keyboardSelected = false;
             } else if (key == SDLK_a &&
                        (event.key.keysym.mod & (KMOD_CTRL | KMOD_GUI))) {
@@ -445,10 +451,11 @@ void SDL2Input::Tick() {
     }
 
     if (result == EKeyboardResult::Pending) {
-        if (CPressed(SDL_CONTROLLER_BUTTON_A) || KPressed(SDL_SCANCODE_RETURN) ||
-            KPressed(SDL_SCANCODE_KP_ENTER))
+        if (CPressed(SDL_CONTROLLER_BUTTON_A) ||
+            KPressed(SDL_SCANCODE_RETURN) || KPressed(SDL_SCANCODE_KP_ENTER))
             result = EKeyboardResult::ResultAccept;
-        else if (CPressed(SDL_CONTROLLER_BUTTON_B) || KPressed(SDL_SCANCODE_ESCAPE))
+        else if (CPressed(SDL_CONTROLLER_BUTTON_B) ||
+                 KPressed(SDL_SCANCODE_ESCAPE))
             result = EKeyboardResult::Cancelled;
     }
 
@@ -494,43 +501,42 @@ int SDL2Input::GetHotbarSlotPressed(int iPad) {
 }
 
 // KFN = Keyboard functions, CFN = Controller functions, AFN = Axis functions
-#define ACTION_CASES(KFN, CFN, AFN, DFN)                                      \
+#define ACTION_CASES(KFN, CFN, AFN, DFN)                                       \
     case ACTION_MENU_UP:                                                       \
-        return KFN(SDL_SCANCODE_UP) ||                                        \
-               CFN(SDL_CONTROLLER_BUTTON_DPAD_UP) ||                          \
-               DFN(SDL_CONTROLLER_AXIS_LEFTY, -1);                            \
+        return KFN(SDL_SCANCODE_UP) || CFN(SDL_CONTROLLER_BUTTON_DPAD_UP) ||   \
+               DFN(SDL_CONTROLLER_AXIS_LEFTY, -1);                             \
     case ACTION_MENU_DOWN:                                                     \
-        return KFN(SDL_SCANCODE_DOWN) ||                                      \
-               CFN(SDL_CONTROLLER_BUTTON_DPAD_DOWN) ||                        \
-               DFN(SDL_CONTROLLER_AXIS_LEFTY, 1);                             \
+        return KFN(SDL_SCANCODE_DOWN) ||                                       \
+               CFN(SDL_CONTROLLER_BUTTON_DPAD_DOWN) ||                         \
+               DFN(SDL_CONTROLLER_AXIS_LEFTY, 1);                              \
     case ACTION_MENU_LEFT:                                                     \
-        return KFN(SDL_SCANCODE_LEFT) ||                                      \
-               CFN(SDL_CONTROLLER_BUTTON_DPAD_LEFT) ||                        \
-               DFN(SDL_CONTROLLER_AXIS_LEFTX, -1);                            \
+        return KFN(SDL_SCANCODE_LEFT) ||                                       \
+               CFN(SDL_CONTROLLER_BUTTON_DPAD_LEFT) ||                         \
+               DFN(SDL_CONTROLLER_AXIS_LEFTX, -1);                             \
     case ACTION_MENU_RIGHT:                                                    \
         return KFN(SDL_SCANCODE_RIGHT) ||                                      \
-               CFN(SDL_CONTROLLER_BUTTON_DPAD_RIGHT) ||                       \
-               DFN(SDL_CONTROLLER_AXIS_LEFTX, 1);                             \
+               CFN(SDL_CONTROLLER_BUTTON_DPAD_RIGHT) ||                        \
+               DFN(SDL_CONTROLLER_AXIS_LEFTX, 1);                              \
     case ACTION_MENU_PAGEUP:                                                   \
-        return KFN(SDL_SCANCODE_PAGEUP) ||                                    \
-               AFN(SDL_CONTROLLER_AXIS_TRIGGERLEFT);                          \
+        return KFN(SDL_SCANCODE_PAGEUP) ||                                     \
+               AFN(SDL_CONTROLLER_AXIS_TRIGGERLEFT);                           \
     case ACTION_MENU_PAGEDOWN:                                                 \
-        return KFN(SDL_SCANCODE_PAGEDOWN) ||                                  \
-               AFN(SDL_CONTROLLER_AXIS_TRIGGERRIGHT);                         \
-    case ACTION_MENU_PAUSEMENU:                                               \
-        return CFN(SDL_CONTROLLER_BUTTON_START);                              \
-    case ACTION_MENU_STICK_PRESS:                                             \
-        return CFN(SDL_CONTROLLER_BUTTON_LEFTSTICK);                          \
-    case ACTION_MENU_OTHER_STICK_PRESS:                                       \
-        return CFN(SDL_CONTROLLER_BUTTON_RIGHTSTICK);                         \
-    case ACTION_MENU_OTHER_STICK_UP:                                          \
-        return DFN(SDL_CONTROLLER_AXIS_RIGHTY, -1);                           \
-    case ACTION_MENU_OTHER_STICK_DOWN:                                        \
-        return DFN(SDL_CONTROLLER_AXIS_RIGHTY, 1);                            \
-    case ACTION_MENU_OTHER_STICK_LEFT:                                        \
-        return DFN(SDL_CONTROLLER_AXIS_RIGHTX, -1);                           \
-    case ACTION_MENU_OTHER_STICK_RIGHT:                                       \
-        return DFN(SDL_CONTROLLER_AXIS_RIGHTX, 1);                            \
+        return KFN(SDL_SCANCODE_PAGEDOWN) ||                                   \
+               AFN(SDL_CONTROLLER_AXIS_TRIGGERRIGHT);                          \
+    case ACTION_MENU_PAUSEMENU:                                                \
+        return CFN(SDL_CONTROLLER_BUTTON_START);                               \
+    case ACTION_MENU_STICK_PRESS:                                              \
+        return CFN(SDL_CONTROLLER_BUTTON_LEFTSTICK);                           \
+    case ACTION_MENU_OTHER_STICK_PRESS:                                        \
+        return CFN(SDL_CONTROLLER_BUTTON_RIGHTSTICK);                          \
+    case ACTION_MENU_OTHER_STICK_UP:                                           \
+        return DFN(SDL_CONTROLLER_AXIS_RIGHTY, -1);                            \
+    case ACTION_MENU_OTHER_STICK_DOWN:                                         \
+        return DFN(SDL_CONTROLLER_AXIS_RIGHTY, 1);                             \
+    case ACTION_MENU_OTHER_STICK_LEFT:                                         \
+        return DFN(SDL_CONTROLLER_AXIS_RIGHTX, -1);                            \
+    case ACTION_MENU_OTHER_STICK_RIGHT:                                        \
+        return DFN(SDL_CONTROLLER_AXIS_RIGHTX, 1);                             \
     case ACTION_MENU_OK:                                                       \
         return KFN(SDL_SCANCODE_RETURN) || KFN(SDL_SCANCODE_Z) ||              \
                CFN(SDL_CONTROLLER_BUTTON_A);                                   \
@@ -550,13 +556,13 @@ int SDL2Input::GetHotbarSlotPressed(int iPad) {
     case MINECRAFT_ACTION_JUMP:                                                \
         return KFN(SDL_SCANCODE_SPACE) || CFN(SDL_CONTROLLER_BUTTON_A);        \
     case MINECRAFT_ACTION_FORWARD:                                             \
-        return KFN(SDL_SCANCODE_W) || DFN(SDL_CONTROLLER_AXIS_LEFTY, -1);     \
+        return KFN(SDL_SCANCODE_W) || DFN(SDL_CONTROLLER_AXIS_LEFTY, -1);      \
     case MINECRAFT_ACTION_BACKWARD:                                            \
-        return KFN(SDL_SCANCODE_S) || DFN(SDL_CONTROLLER_AXIS_LEFTY, 1);      \
+        return KFN(SDL_SCANCODE_S) || DFN(SDL_CONTROLLER_AXIS_LEFTY, 1);       \
     case MINECRAFT_ACTION_LEFT:                                                \
-        return KFN(SDL_SCANCODE_A) || DFN(SDL_CONTROLLER_AXIS_LEFTX, -1);     \
+        return KFN(SDL_SCANCODE_A) || DFN(SDL_CONTROLLER_AXIS_LEFTX, -1);      \
     case MINECRAFT_ACTION_RIGHT:                                               \
-        return KFN(SDL_SCANCODE_D) || DFN(SDL_CONTROLLER_AXIS_LEFTX, 1);      \
+        return KFN(SDL_SCANCODE_D) || DFN(SDL_CONTROLLER_AXIS_LEFTX, 1);       \
     case MINECRAFT_ACTION_INVENTORY:                                           \
         return KFN(SDL_SCANCODE_E) || CFN(SDL_CONTROLLER_BUTTON_Y);            \
     case MINECRAFT_ACTION_PAUSEMENU:                                           \
@@ -585,7 +591,8 @@ bool SDL2Input::ButtonDown(int iPad, unsigned char ucAction) {
     if (iPad != 0) return false;
     if (s_keyboardActive) return false;
     if (s_menuDisplayed[iPad] && ucAction >= MINECRAFT_ACTION_JUMP &&
-        ucAction != 255) return false;
+        ucAction != 255)
+        return false;
     if (ucAction == 255) {
         for (int i = 0; i < s_watchedKeyCount; ++i)
             if (s_keysCurrent[s_watchedKeys[i]]) return true;
@@ -656,7 +663,8 @@ bool SDL2Input::ButtonReleased(int iPad, unsigned char ucAction) {
                    KReleased(SDL_SCANCODE_RSHIFT) ||
                    CReleased(SDL_CONTROLLER_BUTTON_RIGHTSTICK);
         case MINECRAFT_ACTION_SPRINT:
-            return KReleased(SDL_SCANCODE_LCTRL) || KReleased(SDL_SCANCODE_RCTRL);
+            return KReleased(SDL_SCANCODE_LCTRL) ||
+                   KReleased(SDL_SCANCODE_RCTRL);
         case MINECRAFT_ACTION_LEFT_SCROLL:
         case ACTION_MENU_LEFT_SCROLL:
         case MINECRAFT_ACTION_RIGHT_SCROLL:
@@ -668,8 +676,7 @@ bool SDL2Input::ButtonReleased(int iPad, unsigned char ucAction) {
 
 unsigned int SDL2Input::GetValue(int iPad, unsigned char ucAction, bool) {
     if (iPad != 0) return 0;
-    if (s_menuDisplayed[iPad] && ucAction >= MINECRAFT_ACTION_JUMP)
-        return 0;
+    if (s_menuDisplayed[iPad] && ucAction >= MINECRAFT_ACTION_JUMP) return 0;
     if (ucAction == MINECRAFT_ACTION_LEFT_SCROLL) {
         if (s_scrollTicksForGetValue > 0) {
             unsigned int v = (unsigned int)s_scrollTicksForGetValue;
@@ -692,7 +699,8 @@ unsigned int SDL2Input::GetValue(int iPad, unsigned char ucAction, bool) {
 // options. (Soon be tested.)
 float SDL2Input::GetJoypadStick_LX(int iPad, bool bCheckMenuDisplay) {
     if (iPad != 0 || s_keyboardActive ||
-        (bCheckMenuDisplay && s_menuDisplayed[iPad])) return 0;
+        (bCheckMenuDisplay && s_menuDisplayed[iPad]))
+        return 0;
     if (ADown(SDL_CONTROLLER_AXIS_LEFTX))
         return axisVal[SDL_CONTROLLER_AXIS_LEFTX];
     return (KDown(SDL_SCANCODE_D) ? 1.f : 0.f) -
@@ -700,7 +708,8 @@ float SDL2Input::GetJoypadStick_LX(int iPad, bool bCheckMenuDisplay) {
 }
 float SDL2Input::GetJoypadStick_LY(int iPad, bool bCheckMenuDisplay) {
     if (iPad != 0 || s_keyboardActive ||
-        (bCheckMenuDisplay && s_menuDisplayed[iPad])) return 0;
+        (bCheckMenuDisplay && s_menuDisplayed[iPad]))
+        return 0;
     if (ADown(SDL_CONTROLLER_AXIS_LEFTY))
         return -axisVal[SDL_CONTROLLER_AXIS_LEFTY];
     return (KDown(SDL_SCANCODE_W) ? 1.f : 0.f) -
@@ -715,7 +724,8 @@ static float MouseAxis(float raw) {
 // We apply the Stick movement on the R(Right) X(2D Position)
 float SDL2Input::GetJoypadStick_RX(int iPad, bool bCheckMenuDisplay) {
     if (iPad != 0 || s_keyboardActive ||
-        (bCheckMenuDisplay && s_menuDisplayed[iPad])) return 0;
+        (bCheckMenuDisplay && s_menuDisplayed[iPad]))
+        return 0;
     if (ADown(SDL_CONTROLLER_AXIS_RIGHTX))
         return axisVal[SDL_CONTROLLER_AXIS_RIGHTX];
     if (!SDL_GetRelativeMouseMode()) return 0.f;
@@ -725,7 +735,8 @@ float SDL2Input::GetJoypadStick_RX(int iPad, bool bCheckMenuDisplay) {
 // Bis. but with Y(2D Position)
 float SDL2Input::GetJoypadStick_RY(int iPad, bool bCheckMenuDisplay) {
     if (iPad != 0 || s_keyboardActive ||
-        (bCheckMenuDisplay && s_menuDisplayed[iPad])) return 0;
+        (bCheckMenuDisplay && s_menuDisplayed[iPad]))
+        return 0;
     if (ADown(SDL_CONTROLLER_AXIS_RIGHTY))
         return -axisVal[SDL_CONTROLLER_AXIS_RIGHTY];
     if (!SDL_GetRelativeMouseMode()) return 0.f;
@@ -735,7 +746,8 @@ float SDL2Input::GetJoypadStick_RY(int iPad, bool bCheckMenuDisplay) {
 
 unsigned char SDL2Input::GetJoypadLTrigger(int iPad, bool bCheckMenuDisplay) {
     if (iPad != 0 || s_keyboardActive ||
-        (bCheckMenuDisplay && s_menuDisplayed[iPad])) return 0;
+        (bCheckMenuDisplay && s_menuDisplayed[iPad]))
+        return 0;
     return (s_mouseRightCurrent ||
             s_axisCurrent[SDL_CONTROLLER_AXIS_TRIGGERLEFT])
                ? 255
@@ -743,7 +755,8 @@ unsigned char SDL2Input::GetJoypadLTrigger(int iPad, bool bCheckMenuDisplay) {
 }
 unsigned char SDL2Input::GetJoypadRTrigger(int iPad, bool bCheckMenuDisplay) {
     if (iPad != 0 || s_keyboardActive ||
-        (bCheckMenuDisplay && s_menuDisplayed[iPad])) return 0;
+        (bCheckMenuDisplay && s_menuDisplayed[iPad]))
+        return 0;
     return (s_mouseLeftCurrent ||
             s_axisCurrent[SDL_CONTROLLER_AXIS_TRIGGERRIGHT])
                ? 255
@@ -757,8 +770,7 @@ int SDL2Input::GetMouseY() { return s_mouseY; }
 // stuck.
 void SDL2Input::SetMenuDisplayed(int iPad, bool bVal) {
     if (iPad >= 0 && iPad < 4) s_menuDisplayed[iPad] = bVal;
-    if (iPad != 0 || !s_sdlInitialized || bVal == s_prevMenuDisplayed)
-        return;
+    if (iPad != 0 || !s_sdlInitialized || bVal == s_prevMenuDisplayed) return;
     SDL_SetRelativeMouseMode(bVal ? SDL_FALSE : SDL_TRUE);
     s_prevMenuDisplayed = bVal;
     UpdateCursor();

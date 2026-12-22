@@ -604,18 +604,42 @@ std::string Game::getRootPath(std::uint32_t packId, bool allowOverride,
     if (allowOverride) {
         const char* folderName = nullptr;
         switch (packId & 0xFFFFFFu) {
-            case eTUTP_MassEffect: folderName = "MassEffect"; break;
-            case eTUTP_Skyrim: folderName = "Skyrim"; break;
-            case eTUTP_Halo: folderName = "Halo"; break;
-            case eTUTP_Festive: folderName = "Festive"; break;
-            case eTUTP_Plastic: folderName = "Plastic"; break;
-            case eTUTP_Candy: folderName = "Candy"; break;
-            case eTUTP_Fantasy: folderName = "Fantasy"; break;
-            case eTUTP_Halloween: folderName = "Halloween"; break;
-            case eTUTP_Natural: folderName = "Natural"; break;
-            case eTUTP_City: folderName = "City"; break;
-            case eTUTP_Cartoon: folderName = "Cartoon"; break;
-            case eTUTP_Steampunk: folderName = "Steampunk"; break;
+            case eTUTP_MassEffect:
+                folderName = "MassEffect";
+                break;
+            case eTUTP_Skyrim:
+                folderName = "Skyrim";
+                break;
+            case eTUTP_Halo:
+                folderName = "Halo";
+                break;
+            case eTUTP_Festive:
+                folderName = "Festive";
+                break;
+            case eTUTP_Plastic:
+                folderName = "Plastic";
+                break;
+            case eTUTP_Candy:
+                folderName = "Candy";
+                break;
+            case eTUTP_Fantasy:
+                folderName = "Fantasy";
+                break;
+            case eTUTP_Halloween:
+                folderName = "Halloween";
+                break;
+            case eTUTP_Natural:
+                folderName = "Natural";
+                break;
+            case eTUTP_City:
+                folderName = "City";
+                break;
+            case eTUTP_Cartoon:
+                folderName = "Cartoon";
+                break;
+            case eTUTP_Steampunk:
+                folderName = "Steampunk";
+                break;
         }
 
         if (folderName != nullptr) {

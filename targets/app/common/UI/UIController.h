@@ -120,7 +120,7 @@ private:
         eLibrary_Tooltips,
         eLibrary_Default,
 
-#if 0 // defined(_WINDOWS64)
+#if 0  // defined(_WINDOWS64)
     // 4J Stu - Load the 720/480 skins so that we have something to fallback on
     // during development
 #if !defined(_FINAL_BUILD)
@@ -319,7 +319,8 @@ protected:
         void* user_callback_data, void* destroy_callback_data,
         GDrawTexture* handle);
 
-    virtual GDrawTexture* getSubstitutionTexture(int textureId, int width, int height) {
+    virtual GDrawTexture* getSubstitutionTexture(int textureId, int width,
+                                                 int height) {
         return nullptr;
     }
     virtual void destroySubstitutionTexture(void* destroyCallBackData,

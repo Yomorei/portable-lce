@@ -48,11 +48,10 @@ public:
 
     // Legacy keyboard request overloads with integer string-table ids used to
     // live here. The remaining public API keeps the direct text/callback form.
-    EKeyboardResult RequestKeyboard(const char* Title, const char* Text,
-                                    int iPad, unsigned int uiMaxChars,
-                                    std::function<int(bool)> callback,
-                                    SDL2Input::EKeyboardMode eMode,
-                                    std::function<void(const std::string&)> onChange = {});
+    EKeyboardResult RequestKeyboard(
+        const char* Title, const char* Text, int iPad, unsigned int uiMaxChars,
+        std::function<int(bool)> callback, SDL2Input::EKeyboardMode eMode,
+        std::function<void(const std::string&)> onChange = {});
     void CancelKeyboard();
     bool GetMenuDisplayed(int);
     const char* GetText();

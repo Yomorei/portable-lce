@@ -484,8 +484,8 @@ void UIScene_CreateWorldMenu::StartSharedLaunchFlow() {
             {
                 // upsell
 
-#if 1 // defined(_WINDOWS64)
-                // trial pack warning
+#if 1  // defined(_WINDOWS64)
+       // trial pack warning
                 unsigned int uiIDA[1];
                 uiIDA[0] = IDS_CONFIRM_OK;
                 ui.RequestAlertMessage(IDS_WARNING_DLC_TRIALTEXTUREPACK_TITLE,

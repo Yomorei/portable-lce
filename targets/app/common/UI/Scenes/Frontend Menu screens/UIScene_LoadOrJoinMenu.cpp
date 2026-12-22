@@ -359,7 +359,7 @@ std::string UIScene_LoadOrJoinMenu::getMoviePath() { return "LoadOrJoinMenu"; }
 void UIScene_LoadOrJoinMenu::tick() {
     UIScene::tick();
 
-#if 1 // defined(_WINDOWS64)
+#if 1                  // defined(_WINDOWS64)
     if (m_bExitScene)  // navigate forward or back
     {
         if (!m_bRetrievingSaveThumbnails) {
@@ -450,9 +450,9 @@ void UIScene_LoadOrJoinMenu::tick() {
 
                     const S32 thumbnailSize =
                         getSceneResolution() == eSceneResolution_1080 ? 96 : 64;
-                    registerSubstitutionTexture(textureName, save.pbThumbnailData,
-                                                save.dwThumbnailSize, false,
-                                                thumbnailSize);
+                    registerSubstitutionTexture(
+                        textureName, save.pbThumbnailData, save.dwThumbnailSize,
+                        false, thumbnailSize);
 
                     m_buttonListSaves.setTextureName(
                         m_iRequestingThumbnailId + m_iDefaultButtonsC,
@@ -496,11 +496,12 @@ void UIScene_LoadOrJoinMenu::tick() {
         const int index = m_iSaveListIndex - m_iDefaultButtonsC;
         const auto* saves = PlatformStorage.ReturnSavesInfo();
         const bool selected = saves && index >= 0 &&
-            static_cast<unsigned int>(index) < saves->iSaveC;
+                              static_cast<unsigned int>(index) < saves->iSaveC;
         m_labelSaveSize.setVisible(selected);
         if (selected) {
             const auto bytes = saves->SaveInfoA[index].metaData.dataSize;
-            m_labelSaveSize.setLabel(std::format("{:.2f} MiB", bytes / 1048576.0), true, true);
+            m_labelSaveSize.setLabel(
+                std::format("{:.2f} MiB", bytes / 1048576.0), true, true);
         }
     }
 

@@ -608,7 +608,8 @@ int main(int argc, const char* argv[]) {
                     // stats - can't assume it'll be done in setlevel - we may
                     // not be in the game
                     pMinecraft->stats[i]->clear();
-                    if (void* pData = PlatformProfile.GetGameDefinedProfileData(i)) {
+                    if (void* pData =
+                            PlatformProfile.GetGameDefinedProfileData(i)) {
                         pMinecraft->stats[i]->parse(pData);
                     }
                 }

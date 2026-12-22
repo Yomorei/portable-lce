@@ -54,9 +54,9 @@ public:
         std::u16string chars;
 
         for (std::size_t i = 0; i + 1 < size; i += 2) {
-            const auto ch = static_cast<char16_t>(
-                (bytes[i + (bigEndian ? 0 : 1)] << 8) |
-                bytes[i + (bigEndian ? 1 : 0)]);
+            const auto ch =
+                static_cast<char16_t>((bytes[i + (bigEndian ? 0 : 1)] << 8) |
+                                      bytes[i + (bigEndian ? 1 : 0)]);
 
             if (ch == 0) {
                 value = dlc_read_wstring(chars.c_str());
@@ -88,9 +88,11 @@ inline bool read(std::uint8_t* data, std::size_t size,
         !reader.readUInt(count))
         return false;
 
-    constexpr auto paramPadding = sizeof(IPlatformStorage::DLC_FILE_PARAM) -
+    constexpr auto paramPadding =
+        sizeof(IPlatformStorage::DLC_FILE_PARAM) -
         offsetof(IPlatformStorage::DLC_FILE_PARAM, wchData);
-    constexpr auto detailPadding = sizeof(IPlatformStorage::DLC_FILE_DETAILS) -
+    constexpr auto detailPadding =
+        sizeof(IPlatformStorage::DLC_FILE_DETAILS) -
         offsetof(IPlatformStorage::DLC_FILE_DETAILS, wchFile);
 
     std::unordered_map<std::uint32_t, std::string> mapping;
@@ -98,22 +100,21 @@ inline bool read(std::uint8_t* data, std::size_t size,
         std::uint32_t type;
         std::string name;
 
-        if (!reader.readUInt(type) ||
-            !reader.readString(paramPadding, name))
+        if (!reader.readUInt(type) || !reader.readString(paramPadding, name))
             return false;
 
         mapping[type] = std::move(name);
     }
 
     if (!reader.readUInt(count) ||
-        count > reader.bytesRemaining() / sizeof(IPlatformStorage::DLC_FILE_DETAILS))
+        count > reader.bytesRemaining() /
+                    sizeof(IPlatformStorage::DLC_FILE_DETAILS))
         return false;
 
     entries.resize(count);
 
     for (auto& entry : entries) {
-        if (!reader.readUInt(entry.size) ||
-            !reader.readUInt(entry.type) ||
+        if (!reader.readUInt(entry.size) || !reader.readUInt(entry.type) ||
             entry.type >= typeLimit ||
             !reader.readString(detailPadding, entry.path))
             return false;

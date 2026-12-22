@@ -1264,7 +1264,8 @@ void ConsoleSaveFileSplit::Flush(bool autosave, bool updateThumbnail) {
         if (updateThumbnail) {
             std::uint8_t* pbThumbnailData = nullptr;
             unsigned int dwThumbnailDataSize = 0;
-            gameServices().getSaveThumbnail(&pbThumbnailData, &dwThumbnailDataSize);
+            gameServices().getSaveThumbnail(&pbThumbnailData,
+                                            &dwThumbnailDataSize);
 
             std::uint8_t* pbDataSaveImage = nullptr;
             unsigned int dwDataSizeSaveImage = 0;

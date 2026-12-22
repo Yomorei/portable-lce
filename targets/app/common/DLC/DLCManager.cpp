@@ -15,8 +15,8 @@
 #include <utility>
 
 #include "DLCFile.h"
-#include "DLCReader.h"
 #include "DLCPack.h"
+#include "DLCReader.h"
 #include "app/common/Game.h"
 #include "app/common/GameRules/GameRuleManager.h"
 #include "app/common/UI/ConsoleUIController.h"
@@ -357,7 +357,8 @@ bool DLCManager::readDLCDataFile(unsigned int& dwFilesProcessed,
         if (app.getArchiveFileSize(path) < 0) return false;
 
         const auto bytes = app.getArchiveFile(path);
-        if (bytes.empty() || bytes.size() > std::numeric_limits<unsigned int>::max())
+        if (bytes.empty() ||
+            bytes.size() > std::numeric_limits<unsigned int>::max())
             return false;
 
         bytesRead = static_cast<unsigned int>(bytes.size());
@@ -388,19 +389,19 @@ bool DLCManager::processDLCDataFile(unsigned int& dwFilesProcessed,
     std::vector<dlc_reader::Entry> entries;
 
     if (!dlc_reader::read(pbData, dwLength, CURRENT_DLC_VERSION_NUM,
-                         e_DLCType_Max, e_DLCType_TexturePack, entries))
+                          e_DLCType_Max, e_DLCType_TexturePack, entries))
         return false;
 
-    const auto populate = [&](auto&& self,
-                              const std::vector<dlc_reader::Entry>& files,
-                              DLCPack* target,
-                              unsigned int& processed) -> void {
+    const auto populate =
+        [&](auto&& self, const std::vector<dlc_reader::Entry>& files,
+            DLCPack* target, unsigned int& processed) -> void {
         for (const auto& entry : files) {
             DLCPack* child = nullptr;
             DLCFile* file = nullptr;
 
             if (entry.type == e_DLCType_TexturePack) {
-                child = new DLCPack(target->getName(), target->getLicenseMask());
+                child =
+                    new DLCPack(target->getName(), target->getLicenseMask());
             } else if (entry.type != e_DLCType_PackConfig) {
                 file = target->addFile(static_cast<EDLCType>(entry.type),
                                        entry.path);
@@ -471,7 +472,7 @@ std::uint32_t DLCManager::retrievePackID(std::uint8_t* pbData,
     std::vector<dlc_reader::Entry> entries;
 
     if (!dlc_reader::read(pbData, dwLength, CURRENT_DLC_VERSION_NUM,
-                         e_DLCType_Max, e_DLCType_TexturePack, entries))
+                          e_DLCType_Max, e_DLCType_TexturePack, entries))
         return 0;
 
     for (const auto& entry : entries) {

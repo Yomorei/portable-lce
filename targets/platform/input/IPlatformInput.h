@@ -80,11 +80,10 @@ public:
     [[nodiscard]] virtual int GetScrollDelta() = 0;
 
     // Keyboard
-    virtual EKeyboardResult RequestKeyboard(const char* Title, const char* Text,
-                                            int iPad, unsigned int uiMaxChars,
-                                            std::function<int(bool)> callback,
-                                            EKeyboardMode eMode,
-                                            std::function<void(const std::string&)> onChange = {}) = 0;
+    virtual EKeyboardResult RequestKeyboard(
+        const char* Title, const char* Text, int iPad, unsigned int uiMaxChars,
+        std::function<int(bool)> callback, EKeyboardMode eMode,
+        std::function<void(const std::string&)> onChange = {}) = 0;
     virtual void CancelKeyboard() = 0;
     [[nodiscard]] virtual const char* GetText() = 0;
 

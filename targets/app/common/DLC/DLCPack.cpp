@@ -33,7 +33,6 @@ DLCPack::DLCPack(const std::string& name, std::uint32_t dwLicenseMask) {
     m_packVersion = 0;
     m_parentPack = nullptr;
     m_dlcMountIndex = -1;
-
 }
 
 DLCPack::~DLCPack() {
@@ -311,8 +310,8 @@ unsigned int DLCPack::getFileIndexAt(DLCManager::EDLCType type,
 
 bool DLCPack::hasPurchasedFile(DLCManager::EDLCType type,
                                const std::string& path) {
-    return true; // PLCE: unlock all mounted DLC.
-    
+    return true;  // PLCE: unlock all mounted DLC.
+
     if (type == DLCManager::e_DLCType_All) {
         app.DebugPrintf("Unimplemented\n");
 #if !defined(_CONTENT_PACKAGE)

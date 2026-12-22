@@ -486,8 +486,8 @@ static void RADLINK gdraw_UpdateTextureRect(GDrawTexture* tex, void* unique_id,
     if (!data || w <= 0 || h <= 0) return;
 
     const S32 bpp = format == GDRAW_TEXTURE_FORMAT_font ? 1 : 4;
-    const GLenum gl_format = format == GDRAW_TEXTURE_FORMAT_font
-                                  ? GL_ALPHA : GL_RGBA;
+    const GLenum gl_format =
+        format == GDRAW_TEXTURE_FORMAT_font ? GL_ALPHA : GL_RGBA;
 
     if (!stride) stride = w * bpp;
     if (stride < w * bpp) return;
@@ -505,9 +505,8 @@ static void RADLINK gdraw_UpdateTextureRect(GDrawTexture* tex, void* unique_id,
         glPixelStorei(GL_UNPACK_ROW_LENGTH, 0);
 
         for (S32 row = 0; row < h; ++row)
-            glTexSubImage2D(GL_TEXTURE_2D, 0, x, y + row, w, 1,
-                            gl_format, GL_UNSIGNED_BYTE,
-                            data + (size_t)row * stride);
+            glTexSubImage2D(GL_TEXTURE_2D, 0, x, y + row, w, 1, gl_format,
+                            GL_UNSIGNED_BYTE, data + (size_t)row * stride);
     }
 
     glPixelStorei(GL_UNPACK_ROW_LENGTH, old_row_length);
@@ -1866,11 +1865,10 @@ static void RADLINK gdraw_DrawIndexedTriangles(GDrawRenderState* r,
         for (S32 pos = 0; pos < p->num_vertices;) {
             S32 count = RR_MIN(p->num_vertices - pos, QUAD_IB_COUNT * 4);
 
-            set_vertex_format(p->vertex_format,
-                              (F32*)((size_t)pos * stride));
+            set_vertex_format(p->vertex_format, (F32*)((size_t)pos * stride));
 
-            glDrawElements(GL_TRIANGLES, (count >> 2) * 6,
-                           GL_UNSIGNED_SHORT, NULL);
+            glDrawElements(GL_TRIANGLES, (count >> 2) * 6, GL_UNSIGNED_SHORT,
+                           NULL);
             pos += count;
         }
     }

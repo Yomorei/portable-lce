@@ -18,7 +18,8 @@ DefaultTexturePack::DefaultTexturePack()
 
 void DefaultTexturePack::loadIcon() {
     if (gameServices().hasArchiveFile("Graphics\\TexturePackIcon.png")) {
-        m_iconBytes = gameServices().getArchiveFile("Graphics\\TexturePackIcon.png");
+        m_iconBytes =
+            gameServices().getArchiveFile("Graphics\\TexturePackIcon.png");
         m_iconData = m_iconBytes.data();
         m_iconSize = static_cast<std::uint32_t>(m_iconBytes.size());
     }
