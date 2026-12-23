@@ -16,8 +16,8 @@
 
 ### Build
 
-- Added Windows, Linux and macOS release builds.
-- Linux and macOS builds are experimental.
+- Added Windows and Linux release builds.
+- Linux builds are experimental.
 
 ### Known Issues
 

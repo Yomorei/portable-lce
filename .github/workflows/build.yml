@@ -25,10 +25,6 @@ jobs:
             package: linux-x64-beta
             jobs: 4
             args: -Dui_backend=shiggy -Dcpp_args=-stdlib=libc++ -Dcpp_link_args=-stdlib=libc++
-          - os: macos-15
-            package: macos-arm64-beta
-            jobs: 2
-            args: -Dui_backend=java
 
     defaults:
       run:
@@ -57,10 +53,6 @@ jobs:
           echo "CC=clang-20" >> "$GITHUB_ENV"
           echo "CXX=clang++-20" >> "$GITHUB_ENV"
 
-      - name: Install macOS dependencies
-        if: runner.os == 'macOS'
-        run: brew install sdl2 glfw glm
-
       - name: Configure
         run: meson setup build --buildtype=release ${{ matrix.args }}
 
@@ -74,12 +66,6 @@ jobs:
           ldd build/targets/app/Minecraft.Client | tee /tmp/portable-lce-linkage.txt
           if grep -q 'not found' /tmp/portable-lce-linkage.txt; then exit 1; fi
 
-      - name: Inspect macOS binary
-        if: runner.os == 'macOS'
-        run: |
-          file build/targets/app/Minecraft.Client
-          otool -L build/targets/app/Minecraft.Client
-
       - name: Get package version
         id: project
         run: |
@@ -92,8 +78,8 @@ jobs:
         shell: pwsh
         run: Compress-Archive -LiteralPath build/targets/app/Minecraft.Client.exe,README.md,changelogs.md -DestinationPath dist/portable-lce-v${{ steps.project.outputs.version }}-${{ matrix.package }}.zip
 
-      - name: Package Unix executable
-        if: runner.os != 'Windows'
+      - name: Package Linux executable
+        if: runner.os == 'Linux'
         run: tar -czf dist/portable-lce-v${{ steps.project.outputs.version }}-${{ matrix.package }}.tar.gz -C build/targets/app Minecraft.Client -C "$GITHUB_WORKSPACE" README.md changelogs.md
 
       - uses: actions/upload-artifact@v6

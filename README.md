@@ -17,26 +17,25 @@ This project is a heavily modified version of the Minecraft Console Legacy Editi
 
 - Windows x64: standard release.
 - Linux x64: experimental beta.
-- macOS arm64: experimental beta.
 
 See [changelogs.md](changelogs.md) for changes and known issues.
 
 ## Status
 
-|  | Linux x64 | Windows x64 | macOS arm64 |
-| - | - | - | - |
-| **app** | `desktop` | `desktop` | `desktop` |
-| **ui** | `java`, `shiggy`[^2] | `java`, `shiggy`[^2] | `java` |
-| **fs** | `std` | `std` | `std` |
-| **renderer** | `gl` | `gl` | `gl` |
-| **sound** | `miniaudio` | `miniaudio` | `miniaudio` |
-| **input** | `sdl2` | `sdl2` | `sdl2` |
-| **thread** | `std` | `std` | `std` |
-| **storage** | `std` | `std` | `std` |
-| **game** | `stub` | `stub` | `stub` |
-| **network** | `stub` | `stub` | `stub` |
-| **profile** | `stub` | `stub` | `stub` |
-| **leaderboard** | `stub` | `stub` | `stub` |
+|  | Linux x64 | Windows x64 |
+| - | - | - |
+| **app** | `desktop` | `desktop` |
+| **ui** | `java`, `shiggy`[^2] | `java`, `shiggy`[^2] |
+| **fs** | `std` | `std` |
+| **renderer** | `gl` | `gl` |
+| **sound** | `miniaudio` | `miniaudio` |
+| **input** | `sdl2` | `sdl2` |
+| **thread** | `std` | `std` |
+| **storage** | `std` | `std` |
+| **game** | `stub` | `stub` |
+| **network** | `stub` | `stub` |
+| **profile** | `stub` | `stub` |
+| **leaderboard** | `stub` | `stub` |
 
 [^2]: `-Dui_backend=shiggy` supports the x86-64 architecture with AVX2 extensions only.
 
